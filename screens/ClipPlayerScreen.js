@@ -459,6 +459,10 @@ export default function ClipPlayerScreen() {
                     : `Opens YouTube at ${formatTime(startSec)}`}
                 </Text>
               </View>
+
+              <TouchableOpacity style={styles.playButton} onPress={handlePlay} activeOpacity={0.85}>
+                <Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 4 }} />
+              </TouchableOpacity>
             </TouchableOpacity>
           </Animated.View>
         ) : playerError ? (
@@ -503,7 +507,10 @@ export default function ClipPlayerScreen() {
           </>
         )}
 
-        {/* ---------- Previous / Play-Pause / Next, right under the clip ---------- */}
+        {/* ---------- Previous / Play-Pause / Next, right under the clip ----------
+            Only once the clip has been started; before that, the play button lives in the
+            "Play clip" box above */}
+        {playerOpen && (
         <View style={styles.controls}>
           <TouchableOpacity
             onPress={() => goToIndex(prevIndex(currentIndex))}
@@ -534,6 +541,7 @@ export default function ClipPlayerScreen() {
             </View>
           </TouchableOpacity>
         </View>
+        )}
 
         <Animated.ScrollView
           style={[styles.middle, bodySlideStyle]}

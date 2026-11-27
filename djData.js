@@ -23,6 +23,7 @@ import interplanetarycriminalImg from './assets/images/interplanetarycriminal.jp
 import interplanetarycriminalCardImg from './assets/images/interplanetarycriminalCard.jpg';
 import silvabumpaImg from './assets/images/silvabumpa.jpg';
 import twofacedImg from './assets/images/twofaced.jpg';
+import cloudsImg from './assets/images/clouds.jpg';
 
 // Representative artist image per genre, used as the backdrop for the
 // genre browse cards on the Search screen.
@@ -263,7 +264,7 @@ export const DJ_DATABASE = [
         id: 'MALAA',
         name: 'MALAA',
         image: placeholder,
-        youtubeQuery: 'MALAAA',
+        youtubeQuery: 'MALAA',
         youtubeChannelId: 'UCIyzc4i5ewvmJLzHFF4G5kw', // official channel (New Sets reads its uploads)
         genres: ['Bass House', 'Tech House'],
     },
@@ -306,5 +307,14 @@ export const DJ_DATABASE = [
         youtubeQuery: 'TWOFACED',
         youtubeChannelId: 'UCnDpU1CO8rU6E6U-Okedg2Q', // official channel (New Sets reads its uploads)
         genres: ['Hard House'],
+    },
+    {
+        // no official YouTube channel found; their sets come from Boiler Room, HÖR Berlin
+        // and others, which the search and festival channels pick up
+        id: 'Clouds',
+        name: 'Clouds',
+        image: cloudsImg,
+        youtubeQuery: 'Clouds techno', // "Clouds" alone finds mostly sky videos
+        genres: ['Hard House', 'Techno'],
     },
 ];

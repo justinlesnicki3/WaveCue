@@ -27,10 +27,13 @@ export const searchDJSets = async (djName, options = {}) => {
     order,
     videoDuration,
     excludeTerms = [],
+    searchText,
     throwOnError = false,
   } = options;
-  // YouTube search understands "-word" as "without this word"
-  const query = [djName, ...excludeTerms.map((t) => `-${t}`)].join(' ');
+  // What to type into YouTube search: usually just the DJ's name, but DJs with a common
+  // word for a name (e.g. "Clouds") get a more specific phrase (djData `youtubeQuery`).
+  // Titles are still checked for the DJ's name itself. "-word" = without this word.
+  const query = [searchText || djName, ...excludeTerms.map((t) => `-${t}`)].join(' ');
 
   if (!API_KEY) {
     console.error('!! YOUTUBE_API_KEY is missing');
@@ -366,6 +369,10 @@ const blacklist = [
   'pastor leo fisher',
   'live band',
   'brewing point fisher parkway',
+  // common phrases that pull in non-set videos for the duo Clouds
+  'above the clouds',
+  'in the clouds',
+  'head in clouds',
   '+', // fan-made mashups ("Artist A + Artist B")
   '＋', // full-width plus, same thing
   // Genre labels in a title: almost always fan-made playlists/mixes aimed at that crowd

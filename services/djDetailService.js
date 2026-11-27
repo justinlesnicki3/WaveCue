@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { searchDJSets } from './youtube';
+import { DJ_DATABASE } from '../djData';
 
 export function normalizeDjName(name) {
   return (name || '').trim().toLowerCase();
@@ -8,7 +9,10 @@ export function normalizeDjName(name) {
 export async function fetchAndSortDjSets(djName) {
   const q = (djName || '').trim();
   if (!q) return [];
-  const freshSets = await searchDJSets(q);
+  // some DJs need a more specific search phrase than their name (djData `youtubeQuery`)
+  const dj = DJ_DATABASE.find((d) => normalizeDjName(d.name) === normalizeDjName(q));
+  const searchText = dj?.youtubeQuery && dj.youtubeQuery !== dj.name ? dj.youtubeQuery : undefined;
+  const freshSets = await searchDJSets(q, { searchText });
   return [...freshSets].sort((a, b) => new Date(b.publishDate) - new Date(a.publishDate));
 }
 

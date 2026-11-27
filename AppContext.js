@@ -27,6 +27,15 @@ const CHANNEL_BY_DJ = new Map(
   ])
 );
 
+// DJ name -> what to type into YouTube search, when it's not just their name
+// (e.g. "Clouds" -> "Clouds techno", since "Clouds" alone finds mostly sky videos)
+const SEARCH_TEXT_BY_DJ = new Map(
+  DJ_DATABASE.filter((dj) => dj.youtubeQuery && dj.youtubeQuery !== dj.name).map((dj) => [
+    normalizeName(dj.name),
+    dj.youtubeQuery,
+  ])
+);
+
 // Converts "mm:ss" or "hh:mm:ss" or "123" or 123 -> seconds (number)
 function toSeconds(t) {
   if (t == null) return null;
@@ -514,6 +523,7 @@ export const AppProvider = ({ children }) => {
 
         const [searchResult, channelResult] = await Promise.allSettled([
           searchDJSets(dj.name, {
+            searchText: SEARCH_TEXT_BY_DJ.get(normalizeName(dj.name)),
             publishedAfter,
             order: 'date',
             videoDuration: 'long',

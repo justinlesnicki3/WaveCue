@@ -25,6 +25,7 @@ import silvabumpaImg from './assets/images/silvabumpa.jpg';
 import twofacedImg from './assets/images/twofaced.jpg';
 import cloudsImg from './assets/images/clouds.jpg';
 import rangertruccoImg from './assets/images/rangertrucco.jpg';
+import maxdeanImg from './assets/images/maxdean.jpg';
 
 // Representative artist image per genre, used as the backdrop for the
 // genre browse cards on the Search screen.
@@ -326,5 +327,13 @@ export const DJ_DATABASE = [
         youtubeQuery: 'Ranger Trucco',
         youtubeChannelId: 'UCQCq1yq_83uj9Lrei6yks3g', // official channel (New Sets reads its uploads)
         genres: ['Tech House', 'Deep House', 'Bass House'],
+    },
+    {
+        id: 'Max Dean',
+        name: 'Max Dean',
+        image: maxdeanImg,
+        youtubeQuery: 'Max Dean',
+        youtubeChannelId: 'UCaSndVJ-2dYP2wu-G8E2t-w', // official channel (New Sets reads its uploads)
+        genres: ['Deep House'],
     },
 ];

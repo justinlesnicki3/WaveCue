@@ -23,6 +23,7 @@ const djImages = {
   twofaced: require('../assets/images/twofacedMYDJ.jpg'),
   clouds: require('../assets/images/cloudsMYDJ.jpg'),
   'ranger trucco': require('../assets/images/rangertruccoMYDJ.jpg'),
+  'max dean': require('../assets/images/maxdeanMYDJ.jpg'),
 };
 
 const placeholder = require('../assets/images/placeholder.jpg');

@@ -361,6 +361,7 @@ const blacklist = [
   'narration',
   'mlb the show',
   'grand theft auto 6 gameplay walkthrough',
+  'grand theft auto vi gameplay walkthrough',
   'fisher online',
   'pastor leo fisher',
   '+', // fan-made mashups ("Artist A + Artist B")

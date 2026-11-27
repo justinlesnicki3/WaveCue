@@ -415,7 +415,7 @@ const listsTooManyArtists = (title, djName) => {
 // happen to contain them (e.g. "style" must not block the artist Max Styler).
 const blockedArtists = ['guu'];
 // '4k': fan recordings re-uploaded "in 4K" (whole word, so "24K" / "14k gold" aren't hit)
-const blockedWholeWords = ['style', 'styles', '4k', 'live stream', 'livestream'];
+const blockedWholeWords = ['style', 'styles', '4k'];
 
 // Channels whose uploads are never real DJ sets. Matched on the channel name, any
 // capitalization, with "&" treated as "and".

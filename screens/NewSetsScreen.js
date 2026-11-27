@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { View, Text, FlatList, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { useAppContext } from '../AppContext';
@@ -16,6 +17,7 @@ import {
 } from '../services/newSetsService';
 
 function NewSetsScreen() {
+  const styles = useThemedStyles(makeStyles);
   const { newSets, trackedDJs, refreshTrackedDJs, savedSets, addSavedSet, removeSavedSet } =
     useAppContext();
 
@@ -116,8 +118,8 @@ function NewSetsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  safe: { flex: 1, backgroundColor: c.bg },
   list: { flex: 1 },
 
   content: {
@@ -134,22 +136,22 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
 
-  header: { fontSize: 24, fontWeight: 'bold' },
+  header: { fontSize: 24, fontWeight: 'bold', color: c.text },
 
   card: {
     marginBottom: 14,
-    backgroundColor: '#fff',
+    backgroundColor: c.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: c.border,
     overflow: 'hidden',
   },
 
   row: { flexDirection: 'row', padding: 12 },
   thumbnail: { width: 120, height: 67, borderRadius: 8, marginRight: 10 },
   info: { flex: 1 },
-  title: { fontSize: 16, fontWeight: '600' },
-  meta: { color: '#666', fontSize: 14, marginTop: 4 },
+  title: { fontSize: 16, fontWeight: '600', color: c.text },
+  meta: { color: c.textSecondary, fontSize: 14, marginTop: 4 },
 
   actions: {
     paddingHorizontal: 12,
@@ -159,21 +161,21 @@ const styles = StyleSheet.create({
   },
 
   saveBtn: {
-    backgroundColor: '#33498e',
+    backgroundColor: c.primaryFill,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 10,
   },
   saveBtnSaved: {
-    backgroundColor: '#e9eefc',
+    backgroundColor: c.primarySoft,
     borderWidth: 1,
-    borderColor: '#33498e',
+    borderColor: c.primary,
   },
   saveText: { color: '#fff', fontWeight: '700' },
-  saveTextSaved: { color: '#33498e' },
+  saveTextSaved: { color: c.primary },
 
   emptyWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  empty: { color: '#888' },
+  empty: { color: c.textMuted },
 });
 
 export default NewSetsScreen;

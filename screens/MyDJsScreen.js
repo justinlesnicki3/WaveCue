@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { Text, StyleSheet, FlatList, TouchableOpacity, ImageBackground, View,} from 'react-native';
 import { useAppContext } from '../AppContext';
 import { useNavigation } from '@react-navigation/native';
@@ -11,6 +12,7 @@ import { getDjImage, buildDjDetailNavParams, formatSubscribeDate, keyForDj, } fr
 function MyDJsScreen() {
   const { trackedDJs } = useAppContext();
   const navigation = useNavigation();
+  const styles = useThemedStyles(makeStyles);
   const bottomSpace = useTabBarSpace();
 
   const renderDJ = ({ item }) => {
@@ -56,15 +58,15 @@ function MyDJsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 15,
   },
-  header: { fontSize: 24, fontWeight: 'bold' },
+  header: { fontSize: 24, fontWeight: 'bold', color: c.text },
   djItem: { height: 150, marginBottom: 15, justifyContent: 'flex-end' },
   overlay: {
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
@@ -74,7 +76,7 @@ const styles = StyleSheet.create({
   },
   djName: { fontSize: 20, color: '#fff', fontWeight: 'bold' },
   djDate: { fontSize: 14, color: '#ddd', marginTop: 2 },
-  empty: { textAlign: 'center', marginTop: 50, color: '#888' },
+  empty: { textAlign: 'center', marginTop: 50, color: c.textMuted },
 });
 
 export default MyDJsScreen;

@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   View,
   Text,
@@ -27,6 +28,8 @@ export default function PlaylistDetailScreen() {
   const playback = useClipPlayback();
   const route = useRoute();
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { playlistName } = route.params;
 
   // Swipe-to-delete: keep only one row swiped open at a time
@@ -219,7 +222,7 @@ function formatTime(value) {
             onPress={() => navigation.goBack()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="chevron-back" size={26} color="#111" />
+            <Ionicons name="chevron-back" size={26} color={colors.text} />
           </TouchableOpacity>
         </View>
         <Text style={styles.empty}>Playlist not found.</Text>
@@ -234,7 +237,7 @@ function formatTime(value) {
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={26} color="#111" />
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
         </TouchableOpacity>
 
         {editingName ? (
@@ -250,17 +253,17 @@ function formatTime(value) {
               onSubmitEditing={saveRename}
               editable={!savingName}
               placeholder="Playlist name"
-              placeholderTextColor="#9aa3c7"
+              placeholderTextColor={colors.placeholder}
             />
             {savingName ? (
-              <ActivityIndicator color="#33498e" style={styles.headerIcon} />
+              <ActivityIndicator color={colors.primary} style={styles.headerIcon} />
             ) : (
               <>
                 <TouchableOpacity onPress={saveRename} hitSlop={hit} style={styles.headerIcon}>
-                  <Ionicons name="checkmark" size={26} color="#33498e" />
+                  <Ionicons name="checkmark" size={26} color={colors.primary} />
                 </TouchableOpacity>
                 <TouchableOpacity onPress={cancelRename} hitSlop={hit} style={styles.headerIcon}>
-                  <Ionicons name="close" size={24} color="#888" />
+                  <Ionicons name="close" size={24} color={colors.textMuted} />
                 </TouchableOpacity>
               </>
             )}
@@ -271,7 +274,7 @@ function formatTime(value) {
               {playlist.name}
             </Text>
             <TouchableOpacity onPress={startRename} hitSlop={hit} style={styles.headerIcon}>
-              <Ionicons name="pencil" size={20} color="#33498e" />
+              <Ionicons name="pencil" size={20} color={colors.primary} />
             </TouchableOpacity>
           </>
         )}
@@ -302,8 +305,8 @@ function formatTime(value) {
 
 const hit = { top: 10, bottom: 10, left: 10, right: 10 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -313,7 +316,7 @@ const styles = StyleSheet.create({
   header: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#33498e',
+    color: c.primary,
   },
   headerTitle: { flex: 1 },
   headerIcon: { padding: 4 },
@@ -324,7 +327,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     includeFontPadding: false,
     borderBottomWidth: 2,
-    borderBottomColor: '#33498e',
+    borderBottomColor: c.primary,
     marginBottom: -2, // the underline sits below the text instead of pushing it
   },
   buttonRow: {
@@ -357,14 +360,14 @@ const styles = StyleSheet.create({
     marginBottom: 15, // matches clipTouchable so the button lines up with the card
     marginLeft: 10,
     borderRadius: 12,
-    backgroundColor: '#FF3B30',
+    backgroundColor: c.danger,
   },
   swipeDeleteText: { color: '#fff', fontWeight: '700', fontSize: 13, marginTop: 2 },
   clipTitle: { fontSize: 16, fontWeight: '600', color: '#fff', marginBottom: 4 },
   clipTime: { fontSize: 14, color: '#ccc' },
-  empty: { marginTop: 40, textAlign: 'center', color: '#999', fontSize: 16 },
+  empty: { marginTop: 40, textAlign: 'center', color: c.textMuted, fontSize: 16 },
   actionButton: {
-    backgroundColor: '#33498e',
+    backgroundColor: c.primaryFill,
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 25,

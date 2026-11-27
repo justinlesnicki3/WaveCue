@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Text,
@@ -25,6 +26,7 @@ import {
 } from '../services/djLibraryService';
 
 function LibraryRow({ item, expanded, onToggle, onRemove, onViewYouTube, onCreateClip }) {
+  const styles = useThemedStyles(makeStyles);
   const anim = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const [contentHeight, setContentHeight] = useState(0);
 
@@ -117,6 +119,7 @@ function LibraryRow({ item, expanded, onToggle, onRemove, onViewYouTube, onCreat
 }
 
 function DJLibraryScreen({ navigation }) {
+  const styles = useThemedStyles(makeStyles);
   const { savedSets, removeSavedSet } = useAppContext();
   const [expandedId, setExpandedId] = useState(null);
   const bottomSpace = useTabBarSpace();
@@ -178,22 +181,22 @@ function DJLibraryScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 15,
   },
-  header: { fontSize: 24, fontWeight: 'bold' },
+  header: { fontSize: 24, fontWeight: 'bold', color: c.text },
 
   cardWrap: {
     marginBottom: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#eee',
-    backgroundColor: '#fff',
+    borderColor: c.border,
+    backgroundColor: c.card,
     overflow: 'hidden',
   },
 
@@ -211,7 +214,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
 
-  title: { fontSize: 16, fontWeight: '500' },
+  title: { fontSize: 16, fontWeight: '500', color: c.text },
 
   rowMeta: {
     marginTop: 8,
@@ -220,12 +223,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
 
-  hint: { color: '#888', fontSize: 12 },
+  hint: { color: c.textMuted, fontSize: 12 },
 
   removeButton: {
     paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: '#FF3B30',
+    backgroundColor: c.danger,
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
@@ -233,7 +236,7 @@ const styles = StyleSheet.create({
 
   dropdown: {
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: c.border,
     padding: 10,
     gap: 8,
   },
@@ -242,11 +245,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: '#f2f2f2',
+    backgroundColor: c.cardAlt,
   },
-  actionText: { fontWeight: '700', color: '#222' },
+  actionText: { fontWeight: '700', color: c.text },
 
-  actionPrimary: { backgroundColor: '#33498e' },
+  actionPrimary: { backgroundColor: c.primaryFill },
   actionPrimaryText: { color: '#fff' },
 
   hiddenMeasure: {
@@ -257,7 +260,7 @@ const styles = StyleSheet.create({
     zIndex: -1,
   },
 
-  empty: { textAlign: 'center', marginTop: 50, color: '#888' },
+  empty: { textAlign: 'center', marginTop: 50, color: c.textMuted },
 });
 
 export default DJLibraryScreen;

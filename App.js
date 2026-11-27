@@ -1,5 +1,5 @@
 // App.js
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,12 +7,14 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { StatusBar } from 'expo-status-bar';
 
 import React, {useState, useEffect} from 'react';
 import { supabase } from './lib/supabase';
 
 import { AppProvider } from './AppContext';
 import { ClipPlaybackProvider } from './context/ClipPlaybackContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import ClipPlayerOverlay from './components/ClipPlayerOverlay';
 import { navigationRef } from './navigation/navigationRef';
 import SearchScreen from './screens/SearchScreen';
@@ -33,6 +35,7 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function MainTabs() {
+  const { colors } = useTheme();
 
   const icons = {
     Search: ['search', 'search-outline'],
@@ -50,8 +53,8 @@ function MainTabs() {
           return <Ionicons name={focused ? activeIcon : inactiveIcon} size={size} color={color} />;
         },
 
-        tabBarActiveTintColor: '#33498e',
-        tabBarInactiveTintColor: 'gray',
+        tabBarActiveTintColor: colors.tabActive,
+        tabBarInactiveTintColor: colors.tabInactive,
         headerShown: false,
 
         tabBarBackground: () => (
@@ -66,7 +69,7 @@ function MainTabs() {
               overflow: 'hidden',
             }}
           >
-            <BlurView intensity={100} tint="light" style={{ flex: 1 }} />
+            <BlurView intensity={100} tint={colors.tabBlurTint} style={{ flex: 1 }} />
             <View
               style={{
                 position: 'absolute',
@@ -74,9 +77,9 @@ function MainTabs() {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundColor: 'rgba(255,255,255,0.45)',
+                backgroundColor: colors.tabGlass,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.6)',
+                borderColor: colors.tabGlassBorder,
                 borderRadius: 20,
               }}
             />
@@ -114,6 +117,27 @@ function MainTabs() {
 }
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <AppInner />
+    </ThemeProvider>
+  );
+}
+
+function AppInner() {
+  const { colors } = useTheme();
+  // screens without their own status bar setting follow the theme
+  const navTheme = {
+    ...(colors.isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(colors.isDark ? DarkTheme : DefaultTheme).colors,
+      background: colors.bg,
+      card: colors.card,
+      text: colors.text,
+      border: colors.border,
+      primary: colors.primary,
+    },
+  };
 
       const [session, setSession] = useState(null);
 
@@ -128,7 +152,8 @@ export default function App() {
     <AppProvider>
     {/* keyed to the user so signing out stops any clip that's playing */}
     <ClipPlaybackProvider key={session?.user?.id ?? 'signed-out'}>
-      <NavigationContainer ref={navigationRef}>
+      <NavigationContainer ref={navigationRef} theme={navTheme}>
+        <StatusBar style={colors.statusBar} />
         <Stack.Navigator screenOptions={{headerShown: false}}>
           {session ? (
           <>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Text,
@@ -26,6 +27,7 @@ import useTabBarSpace from '../utils/useTabBarSpace';
 function MyLeaksScreen() {
   const { playlists, removePlaylist } = useAppContext();
   const navigation = useNavigation();
+  const styles = useThemedStyles(makeStyles);
   const bottomSpace = useTabBarSpace();
 
   const renderRightActions = (item) => (
@@ -88,41 +90,41 @@ function MyLeaksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 15,
   },
-  header: { fontSize: 24, fontWeight: 'bold' },
+  header: { fontSize: 24, fontWeight: 'bold', color: c.text },
 
   playlistItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 10,
-    backgroundColor: '#f2f2f2',
+    backgroundColor: c.cardAlt,
     borderRadius: 10,
     marginBottom: 10,
   },
   playlistText: { flex: 1, marginLeft: 12 },
 
-  playlistName: { fontSize: 18, fontWeight: 'bold' },
-  count: { fontSize: 14, color: '#666', marginTop: 5 },
+  playlistName: { fontSize: 18, fontWeight: 'bold', color: c.text },
+  count: { fontSize: 14, color: c.textSecondary, marginTop: 5 },
 
   swipeDelete: {
     justifyContent: 'center',
     alignItems: 'center',
     width: 92,
-    backgroundColor: '#FF3B30',
+    backgroundColor: c.danger,
     borderRadius: 10,
     marginBottom: 10,
     marginLeft: 10,
   },
   swipeDeleteText: { color: '#fff', fontWeight: '700', fontSize: 14 },
 
-  empty: { marginTop: 40, textAlign: 'center', color: '#999' },
+  empty: { marginTop: 40, textAlign: 'center', color: c.textMuted },
 });
 
 export default MyLeaksScreen;

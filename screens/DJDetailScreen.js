@@ -1,4 +1,5 @@
 // screens/DJDetailScreen.js
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
@@ -20,6 +21,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 function DJDetailScreen() {
   const { params } = useRoute();
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { djName } = params ?? {};
   const { addSavedSet, savedSets, removeSavedSet } = useAppContext();
 
@@ -113,7 +116,7 @@ function DJDetailScreen() {
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={26} color="#111" />
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.header}>
           {normalizedName ? `${normalizedName}'s Past Sets` : 'Past Sets'}
@@ -121,7 +124,7 @@ function DJDetailScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" style={{ marginTop: 20 }} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
       ) : (
         <FlatList
           data={djSets}
@@ -135,8 +138,8 @@ function DJDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
+const makeStyles = (c) => ({
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -144,19 +147,19 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
-  header: { fontSize: 24, fontWeight: 'bold', marginRight: 12, flex: 1 },
+  header: { fontSize: 24, fontWeight: 'bold', marginRight: 12, flex: 1, color: c.text },
   setItem: {
   flexDirection: 'row',
   marginBottom: 15,
   alignItems: 'center',
-  backgroundColor: '#fff',
+  backgroundColor: c.card,
   borderRadius: 10,
   padding: 10,
   },
   thumbnail: { width: 100, height: 60, marginRight: 10, borderRadius: 5 },
-  title: { fontSize: 16, fontWeight: '500' },
-  date: { fontSize: 14, color: '#666', marginTop: 4 },
-  empty: { textAlign: 'center', marginTop: 50, color: '#888' },
+  title: { fontSize: 16, fontWeight: '500', color: c.text },
+  date: { fontSize: 14, color: c.textSecondary, marginTop: 4 },
+  empty: { textAlign: 'center', marginTop: 50, color: c.textMuted },
   saveButton: {
     marginTop: 8,
     paddingVertical: 6,

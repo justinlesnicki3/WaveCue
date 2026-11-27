@@ -1,17 +1,21 @@
 import React from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../context/ThemeContext';
 
 // Apple Music style cover: a 2x2 grid of the most recent distinct sets,
 // a single full thumbnail when there's only one set, and a placeholder icon when empty.
 // `size` is the height; pass `width` for a rectangular cover (defaults to square).
 function PlaylistCover({ thumbnails = [], size = 64, width = size }) {
+  const { colors } = useTheme();
+  // empty cover: a soft tile that matches light / dark mode
+  const tint = { backgroundColor: colors.isDark ? colors.cardAlt : '#e4e4e4' };
   const box = { width, height: size, borderRadius: size * 0.12 };
 
   if (thumbnails.length === 0) {
     return (
-      <View style={[styles.cover, styles.placeholder, box]}>
-        <Ionicons name="musical-notes" size={size * 0.45} color="#999" />
+      <View style={[styles.cover, styles.placeholder, box, tint]}>
+        <Ionicons name="musical-notes" size={size * 0.45} color={colors.textMuted} />
       </View>
     );
   }

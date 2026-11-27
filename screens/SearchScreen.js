@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   View,
   Text,
@@ -49,6 +50,8 @@ function SearchScreen() {
   const [selectedGenre, setSelectedGenre] = useState(null);
   const navigation = useNavigation();
   const bottomSpace = useTabBarSpace();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { addTrackedDJ, trackedDJs, loading, removeTrackedDJ } = useAppContext();
 
   const resultsOpacity = useRef(new Animated.Value(0)).current;
@@ -129,8 +132,8 @@ function SearchScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#33498e" />
-        <Text style={{ marginTop: 10, color: '#333' }}>Loading DJ data...</Text>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ marginTop: 10, color: colors.textSecondary }}>Loading DJ data...</Text>
       </View>
     );
   }
@@ -138,7 +141,7 @@ function SearchScreen() {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <View style={styles.screenWrapper}>
-        <StatusBar barStyle="dark-content" />
+        <StatusBar barStyle={colors.isDark ? 'light-content' : 'dark-content'} />
 
         <View style={styles.header}>
           <View style={styles.titleRow}>
@@ -148,12 +151,12 @@ function SearchScreen() {
 
           <View style={styles.searchBarShadowWrapper}>
             <LinearGradient
-              colors={['rgba(255,255,255,0.9)', 'rgba(240,240,240,0.95)']}
+              colors={colors.searchGlass}
               style={styles.searchBar}
             >
               <TextInput
                 placeholder="Type DJ name..."
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.placeholder}
                 style={styles.input}
                 value={searchTerm}
                 onChangeText={setSearchTerm}
@@ -228,8 +231,8 @@ function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screenWrapper: { flex: 1, backgroundColor: '#f5f6fa' },
+const makeStyles = (c) => ({
+  screenWrapper: { flex: 1, backgroundColor: c.bgAlt },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
   titleRow: {
     flexDirection: 'row',
@@ -237,7 +240,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  title: { fontSize: 28, fontWeight: '700', color: '#222' },
+  title: { fontSize: 28, fontWeight: '700', color: c.text },
   searchBarShadowWrapper: {
     shadowColor: '#000',
     shadowOpacity: 0.15,
@@ -253,7 +256,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
   },
-  input: { flex: 1, fontSize: 16, color: '#222' },
+  input: { flex: 1, fontSize: 16, color: c.text },
 
   // Browse mode (big cards)
   browseContent: { paddingHorizontal: 20 },
@@ -296,12 +299,12 @@ const styles = StyleSheet.create({
   // Results mode (chip row)
   resultsHeaderRow: { paddingHorizontal: 20 },
   backButton: { paddingVertical: 6 },
-  backButtonText: { color: '#33498e', fontSize: 15, fontWeight: '600' },
+  backButtonText: { color: c.primary, fontSize: 15, fontWeight: '600' },
 
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,
@@ -312,13 +315,13 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   thumbnail: { width: 72, height: 72, borderRadius: 36, marginRight: 14 },
-  djName: { fontSize: 17, fontWeight: '600', color: '#222' },
-  emptyText: { textAlign: 'center', marginTop: 40, color: '#777', fontSize: 16 },
+  djName: { fontSize: 17, fontWeight: '600', color: c.text },
+  emptyText: { textAlign: 'center', marginTop: 40, color: c.textMuted, fontSize: 16 },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f6fa',
+    backgroundColor: c.bgAlt,
   },
   subscribePill: { marginTop: 6, alignSelf: 'flex-start' },
 });

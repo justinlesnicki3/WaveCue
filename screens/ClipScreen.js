@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { KeyboardAvoidingView, ScrollView } from 'react-native';
 import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Animated, Easing, Image, Platform } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -19,6 +20,8 @@ import {
 function ClipScreen() {
   const route = useRoute();
   const navigation = useNavigation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { title, videoId } = route.params; //extract dj set info passed from search results
 
   const { addLeak, playlists, addClipToPlaylist } = useAppContext(); //gloabal state access, allow updating playlists across entrie app
@@ -116,13 +119,13 @@ function ClipScreen() {
   //Main render, build UI
   return (
   <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-  <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+  <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
     <View style={styles.headerRow}>
       <TouchableOpacity
         onPress={() => navigation.goBack()}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Ionicons name="chevron-back" size={26} color="#111" />
+        <Ionicons name="chevron-back" size={26} color={colors.text} />
       </TouchableOpacity>
     </View>
     {/*Prevents keyboard from covering input fields */}
@@ -169,6 +172,7 @@ function ClipScreen() {
             <Text style={styles.label}>Clip Title</Text>
             <TextInput
               style={styles.input}
+              placeholderTextColor={colors.placeholder}
               placeholder="Enter song or clip name"
               value={clipTitle}
               onChangeText={setClipTitle}
@@ -180,6 +184,7 @@ function ClipScreen() {
             <Text style={styles.label}>Start Time</Text>
             <TextInput
               style={styles.input}
+              placeholderTextColor={colors.placeholder}
               placeholder="e.g. 3:24"
               value={start}
               onChangeText={setStart}
@@ -191,6 +196,7 @@ function ClipScreen() {
             <Text style={styles.label}>End Time</Text>
             <TextInput
               style={styles.input}
+              placeholderTextColor={colors.placeholder}
               placeholder="e.g. 5:36"
               value={end}
               onChangeText={setEnd}
@@ -225,13 +231,13 @@ function ClipScreen() {
 );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => ({
   headerRow: { paddingHorizontal: 20, paddingTop: 10 },
-  container: { flex: 1, padding: 20, backgroundColor: '#fff' },
-  title: { fontSize: 20, fontWeight: 'bold', marginBottom: 10, textAlign: 'center' },
+  container: { flex: 1, padding: 20, backgroundColor: c.bg },
+  title: { fontSize: 20, fontWeight: 'bold', marginBottom: 10, textAlign: 'center', color: c.text },
   thumbnail: { width: '100%', height: 200, borderRadius: 12, marginBottom: 20 },
   makeClipButton: {
-    backgroundColor: '#33498e',
+    backgroundColor: c.primaryFill,
     paddingVertical: 12,
     borderRadius: 20,
     alignItems: 'center',
@@ -239,12 +245,12 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   makeClipText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  label: { fontSize: 14, fontWeight: '600', marginTop: 10, marginBottom: 4, color: '#333' },
-  input: { borderColor: '#ccc', borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 10 },
-  saveButton: { flexDirection: 'row', justifyContent: 'center', backgroundColor: '#33498e', paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 20 },
+  label: { fontSize: 14, fontWeight: '600', marginTop: 10, marginBottom: 4, color: c.textSecondary },
+  input: { borderColor: c.borderStrong, borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 10, color: c.text, backgroundColor: c.field },
+  saveButton: { flexDirection: 'row', justifyContent: 'center', backgroundColor: c.primaryFill, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 20 },
   saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   cancelButton: { paddingVertical: 10, alignItems: 'center', marginTop: 10 },
-  cancelText: { color: '#888', fontSize: 15 },
+  cancelText: { color: c.textMuted, fontSize: 15 },
 });
 
 export default ClipScreen;

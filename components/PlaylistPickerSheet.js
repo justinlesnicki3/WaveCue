@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   Modal,
   View,
@@ -21,6 +22,8 @@ import { playlistCoverThumbnails, clipCountLabel } from '../services/myLeaksServ
 // Opens straight into "create" mode when the user has no playlists yet.
 function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const hasPlaylists = playlists.length > 0;
 
   const [mode, setMode] = useState('list');
@@ -60,7 +63,7 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
         <Text style={styles.rowTitle} numberOfLines={1}>{item.name}</Text>
         <Text style={styles.rowSub}>{clipCountLabel(item.clips?.length ?? 0)}</Text>
       </View>
-      <Ionicons name="add-circle-outline" size={24} color="#33498e" />
+      <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
     </TouchableOpacity>
   );
 
@@ -89,9 +92,9 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
                 onPress={() => setMode('create')}
               >
                 <View style={styles.newIcon}>
-                  <Ionicons name="add" size={28} color="#33498e" />
+                  <Ionicons name="add" size={28} color={colors.primary} />
                 </View>
-                <Text style={[styles.rowTitle, styles.rowText, { color: '#33498e' }]}>
+                <Text style={[styles.rowTitle, styles.rowText, { color: colors.primary }]}>
                   New Playlist
                 </Text>
               </TouchableOpacity>
@@ -113,7 +116,7 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.backBtn}
                   >
-                    <Ionicons name="chevron-back" size={24} color="#111" />
+                    <Ionicons name="chevron-back" size={24} color={colors.text} />
                   </TouchableOpacity>
                 )}
                 <Text style={styles.heading}>
@@ -123,7 +126,7 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
 
               {!hasPlaylists && (
                 <View style={styles.emptyArt}>
-                  <Ionicons name="musical-notes" size={40} color="#33498e" />
+                  <Ionicons name="musical-notes" size={40} color={colors.primary} />
                 </View>
               )}
 
@@ -136,6 +139,7 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
               <TextInput
                 style={styles.input}
                 placeholder="e.g. Festival IDs"
+                placeholderTextColor={colors.placeholder}
                 value={newName}
                 onChangeText={setNewName}
                 autoFocus
@@ -160,7 +164,7 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
 
           {saving && mode === 'list' && (
             <View style={styles.savingOverlay}>
-              <ActivityIndicator size="large" color="#33498e" />
+              <ActivityIndicator size="large" color={colors.primary} />
             </View>
           )}
         </View>
@@ -169,11 +173,11 @@ function PlaylistPickerSheet({ visible, playlists = [], onSelect, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+const makeStyles = (c) => ({
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: c.overlay },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: '#fff',
+    backgroundColor: c.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 20,
@@ -185,21 +189,21 @@ const styles = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#ddd',
+    backgroundColor: c.borderStrong,
     marginBottom: 12,
   },
-  heading: { fontSize: 20, fontWeight: 'bold', color: '#111', marginBottom: 12 },
+  heading: { fontSize: 20, fontWeight: 'bold', color: c.text, marginBottom: 12 },
 
   list: { flexGrow: 0 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   rowText: { flex: 1, marginLeft: 12 },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: '#111' },
-  rowSub: { fontSize: 13, color: '#666', marginTop: 2 },
+  rowTitle: { fontSize: 16, fontWeight: '600', color: c.text },
+  rowSub: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
   newIcon: {
     width: 52,
     height: 52,
     borderRadius: 6,
-    backgroundColor: '#eef0f8',
+    backgroundColor: c.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -211,22 +215,24 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 12,
-    backgroundColor: '#eef0f8',
+    backgroundColor: c.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 8,
   },
-  createSub: { fontSize: 14, color: '#666', marginBottom: 14 },
+  createSub: { fontSize: 14, color: c.textSecondary, marginBottom: 14 },
   input: {
-    borderColor: '#ccc',
+    borderColor: c.borderStrong,
     borderWidth: 1,
     borderRadius: 6,
     padding: 12,
     fontSize: 16,
+    color: c.text,
+    backgroundColor: c.field,
     marginBottom: 14,
   },
   primaryBtn: {
-    backgroundColor: '#33498e',
+    backgroundColor: c.primaryFill,
     paddingVertical: 13,
     borderRadius: 8,
     alignItems: 'center',
@@ -236,7 +242,7 @@ const styles = StyleSheet.create({
 
   savingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: c.isDark ? 'rgba(27,27,34,0.7)' : 'rgba(255,255,255,0.7)',
     alignItems: 'center',
     justifyContent: 'center',
     borderTopLeftRadius: 20,

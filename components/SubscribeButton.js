@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { TouchableOpacity, Text, Alert } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { ensureDjRow } from '../services/djDetailService';
+import { useTheme } from '../context/ThemeContext';
 
 export default function SubscribeButton({
   djName,
@@ -10,6 +11,7 @@ export default function SubscribeButton({
   onSubbed,
   onUnsubbed,
 }) {
+  const { colors } = useTheme();
   const canonicalName = useMemo(
     () => (djName || '').trim().toLowerCase(),
     [djName]
@@ -131,7 +133,7 @@ export default function SubscribeButton({
           paddingVertical: 6,
           paddingHorizontal: 12,
           borderRadius: 10,
-          backgroundColor: isSubbed ? '#999' : '#33498e',
+          backgroundColor: isSubbed ? (colors.isDark ? '#4a4a55' : '#999') : colors.primaryFill,
           opacity: loading ? 0.7 : 1,
         },
         style,

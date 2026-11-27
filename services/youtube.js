@@ -414,7 +414,16 @@ const listsTooManyArtists = (title, djName) => {
 // Blocked as whole words only, any capitalization, so they don't hit longer words that
 // happen to contain them (e.g. "style" must not block the artist Max Styler).
 const blockedArtists = ['guu'];
-const blockedWholeWords = ['style', 'styles'];
+// '4k': fan recordings re-uploaded "in 4K" (whole word, so "24K" / "14k gold" aren't hit)
+const blockedWholeWords = ['style', 'styles', '4k', 'live stream', 'livestream'];
+
+// Channels whose uploads are never real DJ sets. Matched on the channel name, any
+// capitalization, with "&" treated as "and".
+const blockedChannels = ['youtube movies and tv shows'];
+const normalizeChannel = (name) =>
+  (name || '').toLowerCase().replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();
+const isBlockedChannel = (channelTitle) =>
+  blockedChannels.includes(normalizeChannel(channelTitle));
 const wholeWordPattern = (words) =>
   new RegExp(`(^|[^a-z0-9])(${words.join('|')})(?=$|[^a-z0-9])`, 'i');
 const blockedArtistPattern = wholeWordPattern(blockedArtists);
@@ -474,8 +483,10 @@ const isLikelySet = (title, channelTitle, djName, { officialChannel = false } = 
   const hasBlockedArtist = blockedArtistPattern.test(title || '');
   const hasEmoji = emojiPattern.test(title || '');
   const hasArtistList = listsTooManyArtists(title, djName);
+  const fromBlockedChannel = isBlockedChannel(channelTitle);
 
-  if (!hasDJName) console.log('!! Skipped (no DJ name):', title);
+  if (fromBlockedChannel) console.log('!! Skipped (blocked channel):', channelTitle, '-', title);
+  else if (!hasDJName) console.log('!! Skipped (no DJ name):', title);
   else if (!hasSetKeyword) console.log('!! Skipped (no keyword):', title);
   else if (hasBlacklisted) console.log('!! Skipped (blacklisted):', title);
   else if (hasBlockedArtist) console.log('!! Skipped (blocked artist):', title);
@@ -483,6 +494,7 @@ const isLikelySet = (title, channelTitle, djName, { officialChannel = false } = 
   else if (hasArtistList) console.log('!! Skipped (lists 3+ artists):', title);
 
   return (
+    !fromBlockedChannel &&
     hasDJName &&
     hasSetKeyword &&
     !hasBlacklisted &&

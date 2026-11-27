@@ -120,6 +120,9 @@ export default function ClipPlayerScreen() {
       index: params.startIndex ?? 0,
       playlistName: params.playlistName,
     });
+    // Play All / Shuffle: start the first clip right away (no need to press play); the
+    // playlist then continues on its own as each clip ends
+    if (params.autoplay && CLIP_PLAYBACK === 'in-app') pb.play();
   }, []);
 
   // Until the session above is in place, show what this screen was opened with

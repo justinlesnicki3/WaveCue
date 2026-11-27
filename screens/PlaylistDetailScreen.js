@@ -97,6 +97,9 @@ export default function PlaylistDetailScreen() {
       clips,
       startIndex: 0,
       playlistName,
+      // Play All / Shuffle start playing straight away; the player then moves on to the
+      // next clip by itself when each one ends
+      autoplay: true,
     });
   };
 

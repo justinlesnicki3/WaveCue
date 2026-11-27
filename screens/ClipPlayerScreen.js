@@ -30,7 +30,7 @@ import {
   toSecondsMaybe,
 } from '../services/clipPlayerService';
 
-import { deleteClipFromPlaylist } from '../services/playlistService';
+import { confirmDeleteClip, deleteClipFromPlaylist } from '../services/playlistService';
 
 const BG = '#0e0e12';
 const PLAY_RED = '#e62117';
@@ -539,15 +539,21 @@ export default function ClipPlayerScreen() {
 
           <TouchableOpacity
             style={styles.control}
-            onPress={() => {
-              pb.close(); // stop the clip being deleted
-              deleteClipFromPlaylist({
+            onPress={() =>
+              confirmDeleteClip({
                 clip: currentClip,
                 playlistName,
-                removeClipFromPlaylist,
-                navigation,
-              });
-            }}
+                onConfirm: () => {
+                  pb.close(); // stop the clip being deleted
+                  deleteClipFromPlaylist({
+                    clip: currentClip,
+                    playlistName,
+                    removeClipFromPlaylist,
+                    navigation,
+                  });
+                },
+              })
+            }
           >
             <View style={[styles.controlCircle, styles.deleteCircle]}>
               <Ionicons name="trash-outline" size={24} color="#ff5a52" />

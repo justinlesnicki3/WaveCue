@@ -8,6 +8,8 @@ import {
   ImageBackground,
   Animated,
   Easing,
+  FlatList,
+  BackHandler,
   useWindowDimensions,
 } from 'react-native';
 import { CLIP_PLAYBACK } from '../config/playback';
@@ -40,6 +42,74 @@ const MIN_PLAYER_SIZE = 200;
 // slides in from the side you're heading toward
 const SLIDE_MS = 340;
 const BODY_SLIDE_PX = 48; // the lower content just nudges in, rather than a full-width slide
+
+// Playlist panel: slides up over the lower part of the screen (never over the video, which
+// YouTube doesn't allow while it plays)
+const PANEL_MS = 260;
+const PANEL_ROW_H = 64;
+
+// Every clip in the playlist, with the current one highlighted. Tapping a clip plays it.
+function PlaylistPanel({ clips, currentIndex, playing, playlistName, onSelect, onClose }) {
+  const renderRow = ({ item: clip, index }) => {
+    const isCurrent = index === currentIndex;
+    const dj = findDjForSetTitle(clip.djSetTitle);
+    const s = toSecondsMaybe(clip.start);
+    const e = toSecondsMaybe(clip.end);
+    return (
+      <TouchableOpacity
+        style={[styles.panelRow, isCurrent && styles.panelRowActive]}
+        onPress={() => onSelect(index)}
+        activeOpacity={0.8}
+      >
+        <Image
+          source={{ uri: `https://img.youtube.com/vi/${clip.videoId}/mqdefault.jpg` }}
+          style={styles.panelThumb}
+        />
+        <View style={styles.panelRowText}>
+          <Text style={[styles.panelTitle, isCurrent && styles.panelTitleActive]} numberOfLines={1}>
+            {clip.title}
+          </Text>
+          <Text style={styles.panelSub} numberOfLines={1}>
+            {dj ? `${dj.name} · ` : ''}
+            {formatTime(s)} – {formatTime(e)}
+          </Text>
+        </View>
+        {isCurrent ? (
+          <Ionicons name={playing ? 'volume-high' : 'pause'} size={18} color={PLAY_RED} />
+        ) : (
+          <Text style={styles.panelNumber}>{index + 1}</Text>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={styles.panel}>
+      <TouchableOpacity style={styles.panelHeader} onPress={onClose} activeOpacity={0.8}>
+        <View style={styles.panelHandle} />
+        <View style={styles.panelHeaderRow}>
+          <Ionicons name="list" size={18} color="#fff" />
+          <Text style={styles.panelHeaderTitle} numberOfLines={1}>
+            {playlistName}
+          </Text>
+          <Text style={styles.panelHeaderCount}>
+            {currentIndex + 1} / {clips.length}
+          </Text>
+          <Ionicons name="chevron-down" size={22} color="#c9c9d4" />
+        </View>
+      </TouchableOpacity>
+      <FlatList
+        data={clips}
+        keyExtractor={(clip, i) => String(clip.id ?? `${clip.videoId}-${i}`)}
+        renderItem={renderRow}
+        getItemLayout={(_, index) => ({ length: PANEL_ROW_H, offset: PANEL_ROW_H * index, index })}
+        initialScrollIndex={Math.max(0, Math.min(currentIndex - 1, clips.length - 1))}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 24 }}
+      />
+    </View>
+  );
+}
 
 function formatTime(value) {
   const sec = toSecondsMaybe(value);
@@ -178,6 +248,44 @@ export default function ClipPlayerScreen() {
   const bodyOpacity = slide.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.85, 1] });
   const bodySlideStyle = { opacity: bodyOpacity, transform: [{ translateX: bodyX }] };
 
+  // ---------- Playlist panel ----------
+  const [panelVisible, setPanelVisible] = useState(false);
+  const [panelTop, setPanelTop] = useState(0); // where the panel's top edge sits in the body
+  const panelAnim = useRef(new Animated.Value(0)).current;
+
+  const openPanel = useCallback(() => {
+    setPanelVisible(true);
+    Animated.timing(panelAnim, {
+      toValue: 1,
+      duration: PANEL_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [panelAnim]);
+
+  const closePanel = useCallback(() => {
+    Animated.timing(panelAnim, {
+      toValue: 0,
+      duration: PANEL_MS * 0.8,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setPanelVisible(false);
+    });
+  }, [panelAnim]);
+
+  // the phone's Back button closes the panel instead of leaving the screen
+  useEffect(() => {
+    if (!panelVisible) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closePanel();
+      return true;
+    });
+    return () => sub.remove();
+  }, [panelVisible, closePanel]);
+
+  const panelY = panelAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
+
   // Tell the app-wide player where to draw itself on this screen. Measured on layout and
   // again once the slide-in animation finishes; cleared when you leave, which shrinks the
   // player to the mini player.
@@ -257,6 +365,15 @@ export default function ClipPlayerScreen() {
   const goToIndex = (index) => {
     if (index !== currentIndex) pb.selectIndex(index);
   };
+
+  // Picking a clip from the playlist panel plays it and closes the panel
+  const handleSelectFromPanel = (index) => {
+    if (index !== currentIndex) pb.selectIndex(index);
+    if (inApp && !playerOpen) pb.play();
+    closePanel();
+  };
+
+  const canBrowsePlaylist = !!playlistName && clips.length > 1;
 
   // Backup for videos that can't play inside the app
   const handleOpenInYouTube = async () => {
@@ -347,14 +464,29 @@ export default function ClipPlayerScreen() {
           </>
         )}
 
-        <Animated.ScrollView style={[styles.middle, bodySlideStyle]} showsVerticalScrollIndicator={false}>
+        <Animated.ScrollView
+          style={[styles.middle, bodySlideStyle]}
+          showsVerticalScrollIndicator={false}
+          onLayout={(e) => setPanelTop(e.nativeEvent.layout.y)}
+        >
           {!!playlistName && (
-            <View style={styles.playlistRow}>
-              <Ionicons name="list" size={16} color="#8a8a96" />
-              <Text style={styles.playlistText} numberOfLines={1}>
+            <TouchableOpacity
+              style={[styles.playlistRow, canBrowsePlaylist && styles.playlistRowButton]}
+              onPress={canBrowsePlaylist ? openPanel : undefined}
+              disabled={!canBrowsePlaylist}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="list" size={16} color={canBrowsePlaylist ? '#c9c9d4' : '#8a8a96'} />
+              <Text style={[styles.playlistText, canBrowsePlaylist && styles.playlistTextButton]} numberOfLines={1}>
                 {playlistName}
               </Text>
-            </View>
+              {canBrowsePlaylist && (
+                <>
+                  <Text style={styles.playlistCount}>{clips.length} clips</Text>
+                  <Ionicons name="chevron-up" size={16} color="#c9c9d4" />
+                </>
+              )}
+            </TouchableOpacity>
           )}
 
           {/* ---------- Other clips from the same set ---------- */}
@@ -433,6 +565,22 @@ export default function ClipPlayerScreen() {
             <Text style={styles.controlLabel}>Next</Text>
           </TouchableOpacity>
         </View>
+
+        {/* ---------- Playlist panel (slides up from the bottom, stops below the video) ---------- */}
+        {panelVisible && (
+          <Animated.View
+            style={[styles.panelWrap, { top: panelTop, transform: [{ translateY: panelY }] }]}
+          >
+            <PlaylistPanel
+              clips={clips}
+              currentIndex={currentIndex}
+              playing={playing}
+              playlistName={playlistName}
+              onSelect={handleSelectFromPanel}
+              onClose={closePanel}
+            />
+          </Animated.View>
+        )}
       </View>
     </View>
   );
@@ -578,7 +726,52 @@ const styles = StyleSheet.create({
   nowTag: { color: PLAY_RED, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginLeft: 8 },
 
   playlistRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 },
+  playlistRowButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#1b1b22',
+  },
   playlistText: { color: '#8a8a96', fontSize: 13, marginLeft: 6, flex: 1 },
+  playlistTextButton: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  playlistCount: { color: '#8a8a96', fontSize: 12, marginRight: 6 },
+
+  // playlist panel
+  panelWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  panel: {
+    flex: 1,
+    backgroundColor: '#16161c',
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderTopWidth: 1,
+    borderColor: '#2a2a33',
+    overflow: 'hidden',
+  },
+  panelHeader: { paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 },
+  panelHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#3a3a44',
+    marginBottom: 10,
+  },
+  panelHeaderRow: { flexDirection: 'row', alignItems: 'center' },
+  panelHeaderTitle: { color: '#fff', fontSize: 16, fontWeight: '700', marginLeft: 8, flex: 1 },
+  panelHeaderCount: { color: '#8a8a96', fontSize: 13, marginRight: 8 },
+  panelRow: {
+    height: PANEL_ROW_H,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  panelRowActive: { backgroundColor: '#23232b' },
+  panelThumb: { width: 72, height: 40, borderRadius: 6, backgroundColor: '#2a2a33' },
+  panelRowText: { flex: 1, marginHorizontal: 12 },
+  panelTitle: { color: '#d6d6de', fontSize: 14, fontWeight: '600' },
+  panelTitleActive: { color: '#fff' },
+  panelSub: { color: '#8a8a96', fontSize: 12, marginTop: 2 },
+  panelNumber: { color: '#6a6a76', fontSize: 12, fontWeight: '600', width: 18, textAlign: 'right' },
 
   controls: {
     flexDirection: 'row',

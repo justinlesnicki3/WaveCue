@@ -364,6 +364,8 @@ const blacklist = [
   'grand theft auto vi gameplay walkthrough',
   'fisher online',
   'pastor leo fisher',
+  'live band',
+  'brewing point fisher parkway',
   '+', // fan-made mashups ("Artist A + Artist B")
   '＋', // full-width plus, same thing
   // Genre labels in a title: almost always fan-made playlists/mixes aimed at that crowd

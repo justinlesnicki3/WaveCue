@@ -22,6 +22,7 @@ import kettamaCardImg from './assets/images/kettamaCard.jpg';
 import interplanetarycriminalImg from './assets/images/interplanetarycriminal.jpg';
 import interplanetarycriminalCardImg from './assets/images/interplanetarycriminalCard.jpg';
 import silvabumpaImg from './assets/images/silvabumpa.jpg';
+import twofacedImg from './assets/images/twofaced.jpg';
 
 // Representative artist image per genre, used as the backdrop for the
 // genre browse cards on the Search screen.
@@ -297,5 +298,13 @@ export const DJ_DATABASE = [
         youtubeQuery: 'Silva Bumpa',
         youtubeChannelId: 'UCW_qdUJiD8-VUJMQ7FQ0xRg', // official channel (New Sets reads its uploads)
         genres: ['UK Garage'],
+    },
+    {
+        id: 'TWOFACED',
+        name: 'TWOFACED',
+        image: twofacedImg,
+        youtubeQuery: 'TWOFACED',
+        youtubeChannelId: 'UCnDpU1CO8rU6E6U-Okedg2Q', // official channel (New Sets reads its uploads)
+        genres: ['Hard House'],
     },
 ];

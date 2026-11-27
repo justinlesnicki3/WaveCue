@@ -10,6 +10,7 @@ import {
   Easing,
   FlatList,
   BackHandler,
+  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { CLIP_PLAYBACK } from '../config/playback';
@@ -22,8 +23,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppContext } from '../AppContext';
 
 import {
-  nextIndex,
-  prevIndex,
   openClipInYouTube,
   findDjForSetTitle,
   clipDurationLabel,
@@ -221,7 +220,8 @@ export default function ClipPlayerScreen() {
     const oldClip = prev.clips[prev.index];
     if (!oldClip) return;
 
-    setSlideDir(currentIndex > prev.index ? 1 : -1);
+    // direction of the last move (shuffle can go "forward" to an earlier clip)
+    setSlideDir(pb.navDirRef.current || (currentIndex > prev.index ? 1 : -1));
     setOutgoing({ clip: oldClip, index: prev.index });
     slide.stopAnimation();
     slide.setValue(0);
@@ -327,8 +327,9 @@ export default function ClipPlayerScreen() {
 
   const thumbnailUri = `https://img.youtube.com/vi/${currentClip.videoId}/hqdefault.jpg`;
 
-  const isFirst = currentIndex === 0;
-  const isLast = currentIndex >= clips.length - 1;
+  // dim Previous / Next when there's nothing that way (loop and shuffle change this)
+  const isFirst = !pb.hasPrev;
+  const isLast = !pb.hasNext;
 
   // Player fills the card width at 16:9, but never below YouTube's 200px minimum
   const playerW = Math.max(MIN_PLAYER_SIZE, width - 40);
@@ -356,10 +357,6 @@ export default function ClipPlayerScreen() {
     }
     pb.selectIndex(index);
     if (inApp && !playerOpen) pb.play();
-  };
-
-  const goToIndex = (index) => {
-    if (index !== currentIndex) pb.selectIndex(index);
   };
 
   // Picking a clip from the playlist panel plays it and closes the panel
@@ -513,7 +510,18 @@ export default function ClipPlayerScreen() {
         {playerOpen && (
         <View style={styles.controls}>
           <TouchableOpacity
-            onPress={() => goToIndex(prevIndex(currentIndex))}
+            onPress={pb.toggleShuffle}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.modeButton}
+          >
+            <Ionicons name="shuffle" size={24} color={pb.shuffle ? PLAY_RED : '#8a8a96'} />
+            {pb.shuffle && <View style={styles.modeDot} />}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              if (!pb.goPrev()) Alert.alert('Start of Playlist', 'You are at the first clip.');
+            }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <View style={[styles.controlCircle, isFirst && styles.dimmed]}>
@@ -533,12 +541,28 @@ export default function ClipPlayerScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => goToIndex(nextIndex(currentIndex, clips.length))}
+            onPress={() => {
+              if (!pb.goNext()) Alert.alert('End of Playlist', 'No more clips to play.');
+            }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <View style={[styles.controlCircle, isLast && styles.dimmed]}>
               <Ionicons name="play-skip-forward" size={24} color="#fff" />
             </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={pb.cycleRepeat}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.modeButton}
+          >
+            <Ionicons name="repeat" size={26} color={pb.repeatMode === 'off' ? '#8a8a96' : PLAY_RED} />
+            {pb.repeatMode === 'one' && (
+              <View style={styles.repeatOneBadge}>
+                <Text style={styles.repeatOneText}>1</Text>
+              </View>
+            )}
+            {pb.repeatMode !== 'off' && <View style={styles.modeDot} />}
           </TouchableOpacity>
         </View>
         )}
@@ -863,11 +887,33 @@ const styles = StyleSheet.create({
   // Previous / Play-Pause / Next, right under the clip
   controls: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 16,
-    gap: 36,
+    paddingHorizontal: 6,
   },
+  // shuffle / loop: plain icons that turn red (with a dot underneath) when on
+  modeButton: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  modeDot: {
+    position: 'absolute',
+    bottom: 2,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: PLAY_RED,
+  },
+  repeatOneBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 0,
+    minWidth: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: PLAY_RED,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  repeatOneText: { color: '#fff', fontSize: 9, fontWeight: '800' },
   controlCircle: {
     width: 52,
     height: 52,

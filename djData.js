@@ -309,12 +309,13 @@ export const DJ_DATABASE = [
         genres: ['Hard House'],
     },
     {
-        // no official YouTube channel found; their sets come from Boiler Room, HÖR Berlin
-        // and others, which the search and festival channels pick up
+        // most of their sets are posted by others (Boiler Room, HÖR Berlin, ...), which
+        // the search and festival channels pick up; their own channel is @Cloudstechno
         id: 'Clouds',
         name: 'Clouds',
         image: cloudsImg,
         youtubeQuery: 'Clouds techno', // "Clouds" alone finds mostly sky videos
+        youtubeChannelId: 'UCYzYfEyFVtuMcFOpBO9hysA', // official channel (New Sets reads its uploads)
         genres: ['Hard House', 'Techno'],
     },
 ];

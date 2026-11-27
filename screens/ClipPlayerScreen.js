@@ -137,13 +137,6 @@ function ClipHero({ clip, index, total, topInset }) {
         style={StyleSheet.absoluteFill}
       />
 
-      {total > 1 && (
-        <View style={[styles.positionPill, { top: topInset + 12 }]}>
-          <Text style={styles.positionText}>
-            {index + 1} / {total}
-          </Text>
-        </View>
-      )}
 
       <View style={styles.heroText}>
         {dj && <Text style={styles.djName}>{dj.name}</Text>}
@@ -286,6 +279,9 @@ export default function ClipPlayerScreen() {
 
   const panelY = panelAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
 
+  // ⋯ menu in the top-right corner (Delete clip)
+  const [menuOpen, setMenuOpen] = useState(false);
+
   // Tell the app-wide player where to draw itself on this screen. Measured on layout and
   // again once the slide-in animation finishes; cleared when you leave, which shrinks the
   // player to the mini player.
@@ -375,6 +371,33 @@ export default function ClipPlayerScreen() {
 
   const canBrowsePlaylist = !!playlistName && clips.length > 1;
 
+  // The big button between Previous and Next: start, pause, resume, or replay once it ends
+  const handlePlayPause = () => {
+    if (!inApp || (playerOpen && playerError)) return handleOpenInYouTube();
+    if (!playerOpen) return pb.play();
+    if (ended) return pb.replay();
+    if (playing) pb.pause();
+    else pb.play();
+  };
+  const playPauseIcon = playerOpen && playing ? 'pause' : playerOpen && ended ? 'refresh' : 'play';
+
+  const handleDelete = () => {
+    setMenuOpen(false);
+    confirmDeleteClip({
+      clip: currentClip,
+      playlistName,
+      onConfirm: () => {
+        pb.close(); // stop the clip being deleted
+        deleteClipFromPlaylist({
+          clip: currentClip,
+          playlistName,
+          removeClipFromPlaylist,
+          navigation,
+        });
+      },
+    });
+  };
+
   // Backup for videos that can't play inside the app
   const handleOpenInYouTube = async () => {
     pb.pause();
@@ -403,23 +426,39 @@ export default function ClipPlayerScreen() {
 
       {backButton}
 
-      {/* ---------- Thumbnail + play, which turns into the in-app player ---------- */}
+      {/* ---------- Top right: position in the playlist, then the ⋯ menu ---------- */}
+      <View style={[styles.headerRight, { top: insets.top + 8 }]}>
+        {clips.length > 1 && (
+          <View style={styles.positionPill}>
+            <Text style={styles.positionText}>
+              {currentIndex + 1} / {clips.length}
+            </Text>
+          </View>
+        )}
+        <TouchableOpacity
+          style={styles.headerCircle}
+          onPress={() => setMenuOpen((o) => !o)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="ellipsis-vertical" size={18} color="#fff" />
+        </TouchableOpacity>
+      </View>
+
+      {/* ---------- Thumbnail (tap to play), which turns into the in-app player ---------- */}
       <View style={styles.body}>
         {!playerOpen ? (
-          <Animated.View style={[styles.playRow, bodySlideStyle]}>
-            <Image source={{ uri: thumbnailUri }} style={styles.thumbnail} />
+          <Animated.View style={bodySlideStyle}>
+            <TouchableOpacity style={styles.playRow} onPress={handlePlay} activeOpacity={0.85}>
+              <Image source={{ uri: thumbnailUri }} style={styles.thumbnail} />
 
-            <View style={styles.playInfo}>
-              <Text style={styles.playLabel}>Play clip</Text>
-              <Text style={styles.playSub}>
-                {inApp
-                  ? `Plays ${formatTime(startSec)} – ${formatTime(endSec)}`
-                  : `Opens YouTube at ${formatTime(startSec)}`}
-              </Text>
-            </View>
-
-            <TouchableOpacity style={styles.playButton} onPress={handlePlay} activeOpacity={0.85}>
-              <Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 4 }} />
+              <View style={styles.playInfo}>
+                <Text style={styles.playLabel}>Play clip</Text>
+                <Text style={styles.playSub}>
+                  {inApp
+                    ? `Plays ${formatTime(startSec)} – ${formatTime(endSec)}`
+                    : `Opens YouTube at ${formatTime(startSec)}`}
+                </Text>
+              </View>
             </TouchableOpacity>
           </Animated.View>
         ) : playerError ? (
@@ -464,8 +503,41 @@ export default function ClipPlayerScreen() {
           </>
         )}
 
+        {/* ---------- Previous / Play-Pause / Next, right under the clip ---------- */}
+        <View style={styles.controls}>
+          <TouchableOpacity
+            onPress={() => goToIndex(prevIndex(currentIndex))}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <View style={[styles.controlCircle, isFirst && styles.dimmed]}>
+              <Ionicons name="play-skip-back" size={24} color="#fff" />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={handlePlayPause} activeOpacity={0.85}>
+            <View style={styles.playPauseCircle}>
+              <Ionicons
+                name={playPauseIcon}
+                size={34}
+                color="#fff"
+                style={playPauseIcon === 'play' ? { marginLeft: 4 } : null}
+              />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => goToIndex(nextIndex(currentIndex, clips.length))}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <View style={[styles.controlCircle, isLast && styles.dimmed]}>
+              <Ionicons name="play-skip-forward" size={24} color="#fff" />
+            </View>
+          </TouchableOpacity>
+        </View>
+
         <Animated.ScrollView
           style={[styles.middle, bodySlideStyle]}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
           showsVerticalScrollIndicator={false}
           onLayout={(e) => setPanelTop(e.nativeEvent.layout.y)}
         >
@@ -525,53 +597,6 @@ export default function ClipPlayerScreen() {
           )}
         </Animated.ScrollView>
 
-        {/* ---------- Previous / Delete / Next ---------- */}
-        <View style={[styles.controls, { paddingBottom: insets.bottom + 20 }]}>
-          <TouchableOpacity
-            style={styles.control}
-            onPress={() => goToIndex(prevIndex(currentIndex))}
-          >
-            <View style={[styles.controlCircle, isFirst && styles.dimmed]}>
-              <Ionicons name="play-skip-back" size={24} color="#fff" />
-            </View>
-            <Text style={styles.controlLabel}>Previous</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.control}
-            onPress={() =>
-              confirmDeleteClip({
-                clip: currentClip,
-                playlistName,
-                onConfirm: () => {
-                  pb.close(); // stop the clip being deleted
-                  deleteClipFromPlaylist({
-                    clip: currentClip,
-                    playlistName,
-                    removeClipFromPlaylist,
-                    navigation,
-                  });
-                },
-              })
-            }
-          >
-            <View style={[styles.controlCircle, styles.deleteCircle]}>
-              <Ionicons name="trash-outline" size={24} color="#ff5a52" />
-            </View>
-            <Text style={styles.controlLabel}>Delete</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.control}
-            onPress={() => goToIndex(nextIndex(currentIndex, clips.length))}
-          >
-            <View style={[styles.controlCircle, isLast && styles.dimmed]}>
-              <Ionicons name="play-skip-forward" size={24} color="#fff" />
-            </View>
-            <Text style={styles.controlLabel}>Next</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* ---------- Playlist panel (slides up from the bottom, stops below the video) ---------- */}
         {panelVisible && (
           <Animated.View
@@ -588,6 +613,23 @@ export default function ClipPlayerScreen() {
           </Animated.View>
         )}
       </View>
+
+      {/* ---------- ⋯ menu: tap anywhere else to close ---------- */}
+      {menuOpen && (
+        <>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setMenuOpen(false)}
+          />
+          <View style={[styles.menu, { top: insets.top + 52 }]}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleDelete} activeOpacity={0.7}>
+              <Ionicons name="trash-outline" size={18} color="#ff5a52" />
+              <Text style={styles.menuItemDanger}>Delete clip</Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -611,14 +653,45 @@ const styles = StyleSheet.create({
 
   hero: { width: '100%', overflow: 'hidden', backgroundColor: BG },
   heroFill: { flex: 1, justifyContent: 'flex-end' },
-  positionPill: {
+  // top-right: "6 / 8" pill, then the ⋯ button (matches the back button's circle)
+  headerRight: {
     position: 'absolute',
     right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  positionPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     backgroundColor: 'rgba(0,0,0,0.45)',
+    marginRight: 8,
   },
+  menu: {
+    position: 'absolute',
+    right: 16,
+    minWidth: 170,
+    borderRadius: 14,
+    backgroundColor: '#23232b',
+    borderWidth: 1,
+    borderColor: '#33333d',
+    paddingVertical: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14 },
+  menuItemDanger: { color: '#ff5a52', fontSize: 15, fontWeight: '600', marginLeft: 10 },
   positionText: { color: '#fff', fontSize: 13, fontWeight: '600' },
 
   heroText: { paddingHorizontal: 20, paddingBottom: 8 },
@@ -779,22 +852,29 @@ const styles = StyleSheet.create({
   panelSub: { color: '#8a8a96', fontSize: 12, marginTop: 2 },
   panelNumber: { color: '#6a6a76', fontSize: 12, fontWeight: '600', width: 18, textAlign: 'right' },
 
+  // Previous / Play-Pause / Next, right under the clip
   controls: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-start',
-    marginTop: 'auto',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 16,
+    gap: 36,
   },
-  control: { alignItems: 'center', width: 80 },
   controlCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#23232b',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  deleteCircle: { backgroundColor: 'rgba(255,90,82,0.12)' },
+  playPauseCircle: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: PLAY_RED,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dimmed: { opacity: 0.35 },
-  controlLabel: { color: '#8a8a96', fontSize: 12, marginTop: 6 },
 });

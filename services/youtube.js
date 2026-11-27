@@ -353,6 +353,11 @@ const blacklist = [
   'tech house',
   'techhouse',
   'workout',
+  // schools and churches named after St. John Fisher post masses, games and graduations
+  'st. john fisher',
+  'st john fisher',
+  'st.john fisher',
+  'saint john fisher',
   '+', // fan-made mashups ("Artist A + Artist B")
   '＋', // full-width plus, same thing
   // Genre labels in a title: almost always fan-made playlists/mixes aimed at that crowd

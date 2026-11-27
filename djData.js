@@ -24,6 +24,7 @@ import interplanetarycriminalCardImg from './assets/images/interplanetarycrimina
 import silvabumpaImg from './assets/images/silvabumpa.jpg';
 import twofacedImg from './assets/images/twofaced.jpg';
 import cloudsImg from './assets/images/clouds.jpg';
+import rangertruccoImg from './assets/images/rangertrucco.jpg';
 
 // Representative artist image per genre, used as the backdrop for the
 // genre browse cards on the Search screen.
@@ -317,5 +318,13 @@ export const DJ_DATABASE = [
         youtubeQuery: 'Clouds techno', // "Clouds" alone finds mostly sky videos
         youtubeChannelId: 'UCYzYfEyFVtuMcFOpBO9hysA', // official channel (New Sets reads its uploads)
         genres: ['Hard House', 'Techno'],
+    },
+    {
+        id: 'Ranger Trucco',
+        name: 'Ranger Trucco',
+        image: rangertruccoImg,
+        youtubeQuery: 'Ranger Trucco',
+        youtubeChannelId: 'UCQCq1yq_83uj9Lrei6yks3g', // official channel (New Sets reads its uploads)
+        genres: ['Tech House', 'Deep House', 'Bass House'],
     },
 ];

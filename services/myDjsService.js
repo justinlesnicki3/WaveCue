@@ -22,6 +22,7 @@ const djImages = {
   'silva bumpa': require('../assets/images/silvabumpaMYDJ.jpg'),
   twofaced: require('../assets/images/twofacedMYDJ.jpg'),
   clouds: require('../assets/images/cloudsMYDJ.jpg'),
+  'ranger trucco': require('../assets/images/rangertruccoMYDJ.jpg'),
 };
 
 const placeholder = require('../assets/images/placeholder.jpg');

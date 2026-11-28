@@ -10,7 +10,6 @@ import {
   Easing,
   FlatList,
   BackHandler,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { CLIP_PLAYBACK } from '../config/playback';
@@ -519,9 +518,7 @@ export default function ClipPlayerScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => {
-              if (!pb.goPrev()) Alert.alert('Start of Playlist', 'You are at the first clip.');
-            }}
+            onPress={pb.goPrev}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <View style={[styles.controlCircle, isFirst && styles.dimmed]}>
@@ -541,9 +538,7 @@ export default function ClipPlayerScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => {
-              if (!pb.goNext()) Alert.alert('End of Playlist', 'No more clips to play.');
-            }}
+            onPress={pb.goNext}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <View style={[styles.controlCircle, isLast && styles.dimmed]}>

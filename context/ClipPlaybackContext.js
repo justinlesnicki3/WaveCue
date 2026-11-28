@@ -43,8 +43,10 @@ export function ClipPlaybackProvider({ children }) {
   // slides the right way even when shuffle jumps to an earlier clip
   const navDirRef = useRef(0);
 
-  // the clip index after (step 1) or before (step -1) the current one; null at either end
-  const neighborIndex = useCallback((s, step) => {
+  // the clip index after (step 1) or before (step -1) the current one; null at either end.
+  // wrap: always go around (Next / Previous buttons). Shuffle then goes back to the start of
+  // the same shuffled order, so you hear the clips again in the order you just heard them.
+  const neighborIndex = useCallback((s, step, wrap = false) => {
     const n = s?.clips?.length ?? 0;
     if (!n) return null;
     if (shuffleRef.current) {
@@ -54,6 +56,7 @@ export function ClipPlaybackProvider({ children }) {
       }
       const pos = order.indexOf(s.index) + step;
       if (pos >= 0 && pos < n) return order[pos];
+      if (wrap) return step > 0 ? order[0] : order[n - 1];
       if (repeatRef.current !== 'all') return null;
       if (step < 0) return order[n - 1];
       // new round: a fresh random order, not starting with the clip that just played
@@ -64,7 +67,7 @@ export function ClipPlaybackProvider({ children }) {
     }
     const next = s.index + step;
     if (next >= 0 && next < n) return next;
-    if (repeatRef.current !== 'all') return null;
+    if (!wrap && repeatRef.current !== 'all') return null;
     return step > 0 ? 0 : n - 1;
   }, []);
 
@@ -188,20 +191,22 @@ export function ClipPlaybackProvider({ children }) {
     [open]
   );
 
-  // Next / Previous buttons (respect shuffle and loop). Return false at the end/start.
-  const goNext = useCallback(() => {
-    const next = neighborIndex(sessionRef.current, 1);
-    if (next == null) return false;
-    selectIndex(next, 1);
-    return true;
-  }, [neighborIndex, selectIndex]);
-
-  const goPrev = useCallback(() => {
-    const prev = neighborIndex(sessionRef.current, -1);
-    if (prev == null) return false;
-    selectIndex(prev, -1);
-    return true;
-  }, [neighborIndex, selectIndex]);
+  // Next / Previous buttons (respect shuffle). They never stop at the end: Next on the last
+  // clip goes back to the first, Previous on the first goes to the last. A one-clip playlist
+  // just starts its clip over.
+  const goStep = useCallback(
+    (step) => {
+      const s = sessionRef.current;
+      const target = neighborIndex(s, step, true);
+      if (target == null) return false;
+      if (target === s.index) replayRef.current?.();
+      else selectIndex(target, step);
+      return true;
+    },
+    [neighborIndex, selectIndex]
+  );
+  const goNext = useCallback(() => goStep(1), [goStep]);
+  const goPrev = useCallback(() => goStep(-1), [goStep]);
 
   const toggleShuffle = useCallback(() => {
     const on = !shuffleRef.current;
@@ -217,9 +222,9 @@ export function ClipPlaybackProvider({ children }) {
     setRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'));
   }, []);
 
-  // for dimming Previous / Next when there's nothing in that direction
-  const hasNext = session ? neighborPeek(session, 1, shuffle, repeatMode, orderRef.current) : false;
-  const hasPrev = session ? neighborPeek(session, -1, shuffle, repeatMode, orderRef.current) : false;
+  // Next / Previous always have somewhere to go (they wrap around)
+  const hasNext = (session?.clips?.length ?? 0) > 0;
+  const hasPrev = hasNext;
 
   const play = useCallback(() => {
     endedKeyRef.current = null;
@@ -236,6 +241,8 @@ export function ClipPlaybackProvider({ children }) {
     playerRef.current?.seekTo(startSec, true);
     setPlaying(true);
   }, [startSec]);
+  const replayRef = useRef(replay);
+  replayRef.current = replay;
 
   // Close the player entirely (mini player X, deleting the clip, signing out)
   const close = useCallback(() => {
@@ -307,18 +314,4 @@ function shuffledOrder(n, first) {
     [rest[i], rest[j]] = [rest[j], rest[i]];
   }
   return first == null ? rest : [first, ...rest];
-}
-
-// Whether there's a clip after (step 1) / before (step -1) the current one, without
-// changing anything (used to dim the Next / Previous buttons)
-function neighborPeek(s, step, shuffle, repeatMode, order) {
-  const n = s?.clips?.length ?? 0;
-  if (n < 2) return repeatMode !== 'off' && n === 1;
-  if (repeatMode === 'all') return true;
-  if (shuffle && order && order.length === n) {
-    const pos = order.indexOf(s.index) + step;
-    return pos >= 0 && pos < n;
-  }
-  const next = s.index + step;
-  return next >= 0 && next < n;
 }

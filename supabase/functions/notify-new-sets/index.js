@@ -2,9 +2,8 @@
 // supabase/sql/schedule-notify-new-sets.sql). Looks for new sets by every DJ that anyone
 // is subscribed to, and sends a push notification to each subscriber's phone(s).
 //
-// Each set is announced once (remembered in the announced_sets table). On the very first
-// run nothing is sent: the sets already out there are just recorded, so people don't get
-// a burst of old sets.
+// Each set is announced once (remembered in the announced_sets table). Only sets from the
+// last LOOKBACK_HOURS count, so there's never a burst of old sets.
 //
 // Secrets (supabase secrets set ...): YOUTUBE_API_KEY, CRON_SECRET.
 // Test without sending anything: POST with ?dry=1 (same x-cron-secret header).
@@ -63,10 +62,6 @@ Deno.serve(async (req) => {
       .gte('announced_at', new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString());
     if (annErr) throw annErr;
     const skip = new Set((announced ?? []).map((r) => r.video_id));
-    const { count: everAnnounced } = await db
-      .from('announced_sets')
-      .select('video_id', { count: 'exact', head: true });
-    const firstRun = !everAnnounced;
 
     const includeSearch = new Date().getUTCHours() % SEARCH_EVERY_HOURS === 0 && new Date().getUTCMinutes() < 30;
     const { sets, quotaUsed } = await findNewSets({
@@ -113,9 +108,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (firstRun) {
-      say(`First run: recording ${sets.length} existing set(s) without notifying anyone`);
-    } else if (dry) {
+    if (dry) {
       say(`Dry run: would send ${messages.length} notification(s)`);
     } else {
       const dead = await sendPush(messages, say);
@@ -138,10 +131,9 @@ Deno.serve(async (req) => {
     return json({
       ok: true,
       dry,
-      firstRun,
       quotaUsed,
       newSets: sets.map((s) => ({ dj: s.djNames, title: s.title, videoId: s.videoId })),
-      notifications: firstRun ? 0 : messages.length,
+      notifications: messages.length,
       log,
     });
   } catch (e) {

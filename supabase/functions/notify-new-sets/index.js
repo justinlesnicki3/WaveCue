@@ -7,6 +7,7 @@
 //
 // Secrets (supabase secrets set ...): YOUTUBE_API_KEY, CRON_SECRET.
 // Test without sending anything: POST with ?dry=1 (same x-cron-secret header).
+// Send one test alert to the most recently registered phone: ?test=latest
 import { createClient } from '@supabase/supabase-js';
 import { findNewSets } from './checker.js';
 import config from '../_shared/djChannels.json' with { type: 'json' };
@@ -22,7 +23,8 @@ Deno.serve(async (req) => {
   if (!secret || req.headers.get('x-cron-secret') !== secret) {
     return new Response('Unauthorized', { status: 401 });
   }
-  const dry = new URL(req.url).searchParams.get('dry') === '1';
+  const params = new URL(req.url).searchParams;
+  const dry = params.get('dry') === '1';
   const log = [];
   const say = (...a) => {
     const line = a.map(String).join(' ');
@@ -34,6 +36,37 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), {
       auth: { persistSession: false },
     });
+
+    // ---- test: ?test=latest sends one test alert to the most recently registered phone ----
+    if (params.get('test') === 'latest') {
+      const { data: rows, error } = await db
+        .from('push_tokens')
+        .select('token, platform, updated_at')
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      const { count } = await db.from('push_tokens').select('token', { count: 'exact', head: true });
+      if (!rows?.length) return json({ ok: false, message: 'No phones registered yet', phones: count ?? 0 });
+      const res = await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify([
+          {
+            to: rows[0].token,
+            title: 'WaveCue test alert',
+            body: 'New set alerts are working. Tap to open New Sets.',
+            sound: 'default',
+            data: { type: 'new_set' },
+          },
+        ]),
+      });
+      return json({
+        ok: res.ok,
+        phones: count ?? 0,
+        sentTo: { platform: rows[0].platform, registered: rows[0].updated_at },
+        expo: await res.json().catch(() => null),
+      });
+    }
 
     // ---- who follows whom ----
     const { data: subs, error: subsErr } = await db.from('subscriptions').select('user_id, djs(name)');

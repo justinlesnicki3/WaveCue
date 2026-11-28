@@ -197,6 +197,7 @@ const setKeywords = [
   'edc',
   'coachella',
   'ultra',
+  'kindred', // their titles are just "ARTIST | Kindred Radio (24.11.26)"
   'concert',
   'performance',
   'closing set',

@@ -9,10 +9,58 @@ export const isLiveOrUpcoming = video => {
   return status === 'live' || status === 'upcoming';
 };
 
-// Regex that finds a DJ name as a whole name inside a title, any capitalization
-export const nameInTitlePattern = (name) => {
-  const escaped = (name || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, 'i');
+// ---------- Matching a DJ's name ----------
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const LETTER = 'a-z0-9\\u00c0-\\u024f'; // letters (accented ones too) and digits
+
+// Every DJ: the whole name, any capitalization, not just part of a longer word
+// ("Discip" doesn't match "discipline").
+export const nameInTitlePattern = (name) =>
+  new RegExp(`(?:^|[^${LETTER}])${escapeRegex((name || '').trim())}(?=$|[^${LETTER}])`, 'i');
+
+// DJs whose name is also an everyday word or a common last name (`commonName: true` in
+// djData): the name must also stand alone, not be part of someone else's name or a longer
+// phrase ("Jordan Fisher", "Mushroom Clouds", "Full Disclosure"). What's right before AND
+// right after it must be the start/end of the title, a divider, a year, or one of the words
+// below. A hyphen only counts as a divider with a space next to it ("non-disclosure").
+const DIVIDER = '[|\\uff5c@:,&+/()\\[\\]"\\u201c\\u201d\\u2022\\u00b7\\u2013\\u2014!]';
+const YEAR = '(?:19|20)\\d\\d';
+const FESTIVAL_DAY = '(?:we|weekend|day)\\s*\\d'; // "Fisher WE2 | Tomorrowland 2026"
+const JOINERS = ['b2b', 'b3b', 'f2f', 'x', 'vs\\.?', 'and', 'with', 'w/', 'feat\\.?', 'ft\\.?', 'presents?'];
+const WORDS_BEFORE = ['dj', 'by', 'live'];
+const WORDS_AFTER = ['live', 'at', 'in', 'from', 'full', 'dj', 'set', 'closing', 'opening'];
+// events and venues often written right next to the name ("FISHER Coachella 2026")
+const EVENTS = [
+  'coachella', 'tomorrowland', 'edc', 'ultra', 'lollapalooza', 'creamfields', 'movement',
+  'breakaway', 'ade', 'cercle', 'boiler room', 'h\\u00f6r', 'mixmag', 'dj mag', 'beatport',
+  'defected', 'dirtybird', 'ministry of sound', 'club space', 'ushua[i\\u00ef]a', 'elrow',
+  'burning man', 'fabric', 'printworks', 'drumsheds', 'warehouse project', 'glastonbury',
+  'parklife', 'outside lands', 'portola', 'crssd', 'hard summer', 'electric zoo',
+  'bonnaroo', 'awakenings', 'time warp', 'untold', 'red rocks', 'brooklyn mirage',
+  'h[i\\u00ef] ibiza', 'pacha', 'amnesia', 'dc-?10',
+];
+
+const standaloneNamePattern = (name) => {
+  const before = [...JOINERS, ...WORDS_BEFORE, ...EVENTS, YEAR].join('|');
+  // "for" only counts before an event ("Disclosure for Cercle")
+  const forEvent = `for\\s+(?:${EVENTS.join('|')})`;
+  const after = [...JOINERS, ...WORDS_AFTER, ...EVENTS, forEvent, FESTIVAL_DAY, YEAR].join('|');
+  return new RegExp(
+    `(?:^\\s*|${DIVIDER}\\s*|-\\s+|\\s-|(?:^|[^${LETTER}])(?:${before})\\s+)` +
+      escapeRegex((name || '').trim()) +
+      `(?=\\s*$|\\s*${DIVIDER}|\\s+-|-\\s|\\s+(?:${after})(?=$|[^${LETTER}]))`,
+    'i'
+  );
+};
+
+// Is the video about this DJ, going by its title and channel name?
+const mentionsDJ = (title, channelTitle, djName, commonName) => {
+  if (!(djName || '').trim()) return false;
+  // a common name in the channel's name proves nothing ("Jefferson Fisher"), so only the
+  // title counts
+  if (commonName) return standaloneNamePattern(djName).test(title || '');
+  const pattern = nameInTitlePattern(djName);
+  return pattern.test(title || '') || pattern.test(channelTitle || '');
 };
 
 // ISO 8601 length (e.g. PT1H2M30S) -> whole minutes
@@ -171,13 +219,17 @@ const setKeywords = [
   'at',
 ];
 
-export const isLikelySet = (title, channelTitle, djName, { officialChannel = false } = {}) => {
+// officialChannel: posted on the DJ's own channel, so the name checks are skipped
+// commonName: the DJ's name must stand alone in the title (see standaloneNamePattern)
+export const isLikelySet = (
+  title,
+  channelTitle,
+  djName,
+  { officialChannel = false, commonName = false } = {}
+) => {
   const lowerTitle = (title || '').toLowerCase();
-  const lowerChannel = (channelTitle || '').toLowerCase();
-  const lowerDJName = (djName || '').toLowerCase();
 
-  const hasDJName =
-    officialChannel || lowerTitle.includes(lowerDJName) || lowerChannel.includes(lowerDJName);
+  const hasDJName = officialChannel || mentionsDJ(title, channelTitle, djName, commonName);
   const hasSetKeyword = setKeywords.some(k => lowerTitle.includes(k));
   const hasBlacklisted =
     blacklist.some(b => lowerTitle.includes(b)) || blockedWordPattern.test(title || '');

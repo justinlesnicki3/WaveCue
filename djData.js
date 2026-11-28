@@ -60,6 +60,7 @@ export const DJ_DATABASE = [
         name: 'FISHER',
         image: fisherImg,
         youtubeQuery: 'FISHER',
+        commonName: true, // must stand alone in titles (see supabase/functions/_shared/setFilters.js)
         youtubeChannelId: 'UCnr1-8gbgQ7YFd8twlBDhhg', // official channel (New Sets reads its uploads)
         genres: ['Tech House'],
     },
@@ -92,6 +93,7 @@ export const DJ_DATABASE = [
         name: 'Riordan',
         image: riordanImg,
         youtubeQuery: 'Riordan',
+        commonName: true, // must stand alone in titles (see supabase/functions/_shared/setFilters.js)
         youtubeChannelId: 'UCgyVv5a-W3ZcBZmSnvwk_ew', // official channel (New Sets reads its uploads)
         genres: ['Tech House'],
     },
@@ -140,6 +142,7 @@ export const DJ_DATABASE = [
         name: 'Disclosure',
         image: disclosureImg,
         youtubeQuery: 'Disclosure',
+        commonName: true, // must stand alone in titles (see supabase/functions/_shared/setFilters.js)
         youtubeChannelId: 'UCTyZ4LCVRiCEVfkVqdi0m3A', // official channel (New Sets reads its uploads)
         genres: ['UK Garage', 'Deep House'],
     },
@@ -228,6 +231,7 @@ export const DJ_DATABASE = [
         name: 'Westend',
         image: placeholder,
         youtubeQuery: 'Westend',
+        commonName: true, // must stand alone in titles (see supabase/functions/_shared/setFilters.js)
         youtubeChannelId: 'UCgrA524q825FtGsF3mYyw1g', // official channel (New Sets reads its uploads)
         genres: ['Tech House'],
     },
@@ -317,6 +321,7 @@ export const DJ_DATABASE = [
         name: 'Clouds',
         image: cloudsImg,
         youtubeQuery: 'Clouds techno', // "Clouds" alone finds mostly sky videos
+        commonName: true, // must stand alone in titles (see supabase/functions/_shared/setFilters.js)
         youtubeChannelId: 'UCYzYfEyFVtuMcFOpBO9hysA', // official channel (New Sets reads its uploads)
         genres: ['Hard House', 'Techno'],
     },

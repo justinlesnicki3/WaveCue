@@ -1,6 +1,7 @@
 // youtubeService.js
 import axios from 'axios';
 import { YOUTUBE_API_KEY } from '@env';
+import { DJ_DATABASE } from '../djData';
 // the set filters live with the notification server so both use exactly the same rules
 import {
   isLikelySet,
@@ -14,6 +15,10 @@ const SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search';
 const VIDEO_DETAILS_URL = 'https://www.googleapis.com/youtube/v3/videos';
 const CHANNELS_URL = 'https://www.googleapis.com/youtube/v3/channels';
 const PLAYLIST_ITEMS_URL = 'https://www.googleapis.com/youtube/v3/playlistItems';
+
+// djData's entry for a DJ (any capitalization); undefined for DJs that aren't in it
+const DJ_BY_NAME = new Map(DJ_DATABASE.map((dj) => [dj.name.trim().toLowerCase(), dj]));
+const findDJ = (name) => DJ_BY_NAME.get((name || '').trim().toLowerCase());
 
 // Skip uploads from channels smaller than this (filters out most fan re-uploads)
 const MIN_CHANNEL_SUBSCRIBERS = 100;
@@ -256,6 +261,7 @@ const videosToSets = async (videoIds, djName, { signal, officialChannel = false 
   }
   const uniqueDetails = Array.from(uniqueDetailsMap.values());
 
+  const dj = findDJ(djName);
   const longSets = uniqueDetails.filter(video => {
     const duration = parseISO8601Duration(video.contentDetails?.duration);
     const title = video.snippet?.title || '';
@@ -264,7 +270,17 @@ const videosToSets = async (videoIds, djName, { signal, officialChannel = false 
       console.log('!! Skipped (live now / upcoming):', title);
       return false;
     }
-    return duration >= 50 && isLikelySet(title, channel, djName, { officialChannel });
+    // a search can find the DJ's own uploads too; those also skip the name checks
+    const ownUpload =
+      officialChannel ||
+      (!!dj?.youtubeChannelId && video.snippet?.channelId === dj.youtubeChannelId);
+    return (
+      duration >= 50 &&
+      isLikelySet(title, channel, djName, {
+        officialChannel: ownUpload,
+        commonName: !!dj?.commonName,
+      })
+    );
   });
 
   // Drop uploads from tiny channels (mostly fan re-uploads). One batched request.

@@ -32,6 +32,7 @@ for (const block of djSource.slice(dbStart).split(/\n\s*\{/).slice(1)) {
     name,
     ...(channelId ? { channelId } : {}),
     ...(query && query !== name ? { searchText: query } : {}),
+    ...(/\bcommonName:\s*true\b/.test(block) ? { commonName: true } : {}),
   });
 }
 

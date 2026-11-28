@@ -16,7 +16,7 @@ const MIN_SET_MINUTES = 50;
 const MIN_CHANNEL_SUBSCRIBERS = 100; // same as the app: skip most fan re-uploads
 const MAX_SEARCHES_PER_RUN = 30;
 
-// djs: [{ name, channelId?, searchText? }]
+// djs: [{ name, channelId?, searchText?, commonName? }]
 // Returns { sets: [{ videoId, title, channelTitle, publishedAt, thumbnail, djNames }], quotaUsed }
 // (djNames: which of the given DJs it's a set by)
 
@@ -128,7 +128,9 @@ export async function findNewSets(opts) {
     details.push(...(data.items ?? []));
   }
 
-  // which DJs each video passes the filters for
+  // which DJs each video passes the filters for (a DJ's own uploads skip the name checks,
+  // even when they were found on another source)
+  const djByName = new Map(djs.map((d) => [d.name, d]));
   const passing = [];
   for (const video of details) {
     const title = video.snippet?.title ?? '';
@@ -136,9 +138,14 @@ export async function findNewSets(opts) {
     if (new Date(video.snippet?.publishedAt) < since) continue;
     if (isLiveOrUpcoming(video)) continue;
     if (parseISO8601Duration(video.contentDetails?.duration) < MIN_SET_MINUTES) continue;
-    const ok = (candidates.get(video.id) ?? []).filter((c) =>
-      isLikelySet(title, channel, c.djName, { officialChannel: c.official })
-    );
+    const ok = (candidates.get(video.id) ?? []).filter((c) => {
+      const dj = djByName.get(c.djName);
+      const ownUpload = c.official || (!!dj?.channelId && video.snippet?.channelId === dj.channelId);
+      return isLikelySet(title, channel, c.djName, {
+        officialChannel: ownUpload,
+        commonName: !!dj?.commonName,
+      });
+    });
     if (!ok.length) continue;
     passing.push({
       video,

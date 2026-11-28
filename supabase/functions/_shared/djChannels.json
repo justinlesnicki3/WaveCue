@@ -2,7 +2,8 @@
   "djs": [
     {
       "name": "FISHER",
-      "channelId": "UCnr1-8gbgQ7YFd8twlBDhhg"
+      "channelId": "UCnr1-8gbgQ7YFd8twlBDhhg",
+      "commonName": true
     },
     {
       "name": "Vintage Culture",
@@ -18,7 +19,8 @@
     },
     {
       "name": "Riordan",
-      "channelId": "UCgyVv5a-W3ZcBZmSnvwk_ew"
+      "channelId": "UCgyVv5a-W3ZcBZmSnvwk_ew",
+      "commonName": true
     },
     {
       "name": "Mau P",
@@ -42,7 +44,8 @@
     },
     {
       "name": "Disclosure",
-      "channelId": "UCTyZ4LCVRiCEVfkVqdi0m3A"
+      "channelId": "UCTyZ4LCVRiCEVfkVqdi0m3A",
+      "commonName": true
     },
     {
       "name": "Discip",
@@ -86,7 +89,8 @@
     },
     {
       "name": "Westend",
-      "channelId": "UCgrA524q825FtGsF3mYyw1g"
+      "channelId": "UCgrA524q825FtGsF3mYyw1g",
+      "commonName": true
     },
     {
       "name": "OMNOM",
@@ -130,7 +134,8 @@
     {
       "name": "Clouds",
       "channelId": "UCYzYfEyFVtuMcFOpBO9hysA",
-      "searchText": "Clouds techno"
+      "searchText": "Clouds techno",
+      "commonName": true
     },
     {
       "name": "Ranger Trucco",

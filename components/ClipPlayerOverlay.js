@@ -63,9 +63,68 @@ const PLAYER_PAGE_JS = `
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addStyle);
     else addStyle();
+
+    // 3. Fade in / fade out. Volume (and the picture, from black) rises over the clip's
+    //    first few seconds and falls over its last few. Worked out from the playback time,
+    //    so it also covers Replay, looping one clip and skipping with the 10s buttons.
+    //    window.__wcFade = { start, end, secs, visual, videoId } is set per clip by the app.
+    //    Ads are never touched: until the clip itself is playing, volume and picture are left
+    //    at full (YouTube doesn't allow muting or hiding its ads).
+    var lastVol = -1, lastOpacity = '';
+    function clipIsPlaying(f, t) {
+      if (t <= f.start + 0.01) return false; // not started yet (or an ad before it)
+      if (player.getVideoData) {
+        var d = player.getVideoData();
+        if (d && d.video_id && f.videoId && d.video_id !== f.videoId) return false; // ad
+      }
+      if (player.getDuration) {
+        var dur = player.getDuration();
+        // an ad reports its own short length
+        if (dur > 0 && dur < Math.max(f.start, f.end) - 1) return false;
+      }
+      return true;
+    }
+    setInterval(function () {
+      var f = window.__wcFade;
+      if (!f || typeof player === 'undefined' || !player || !player.getCurrentTime) return;
+      var t = player.getCurrentTime();
+      if (typeof t !== 'number') return;
+      var level = 1;
+      if (clipIsPlaying(f, t)) {
+        level = Math.min(1, Math.max(0, (t - f.start) / f.secs));
+        if (f.end > f.start) level = Math.min(level, Math.max(0, (f.end - t) / f.secs));
+      }
+      var vol = Math.round(level * 100);
+      if (vol !== lastVol && player.setVolume) {
+        player.setVolume(vol);
+        lastVol = vol;
+      }
+      if (f.visual && player.getIframe) {
+        var o = level.toFixed(2);
+        if (o !== lastOpacity) {
+          player.getIframe().style.opacity = o;
+          lastOpacity = o;
+        }
+      }
+    }, 50);
   })();
   true;
 `;
+
+const FADE_SECONDS = 3; // length of the fade in at the start and fade out at the end of a clip
+const VISUAL_FADE = true; // also fade the picture from / to black (false = volume only)
+
+// Per-clip fade settings, run in the player page ahead of PLAYER_PAGE_JS
+function fadeConfigJS(startSec, endSec, videoId) {
+  const cfg = {
+    start: startSec || 0,
+    end: endSec || 0,
+    secs: FADE_SECONDS,
+    visual: VISUAL_FADE,
+    videoId: videoId || '',
+  };
+  return `window.__wcFade = ${JSON.stringify(cfg)};`;
+}
 
 // The one YouTube player in the app. When the clip screen is showing it reports a "slot"
 // and the player is drawn exactly there; otherwise the player shrinks to a mini player in
@@ -244,7 +303,9 @@ export default function ClipPlayerOverlay() {
             ...(endSec > startSec ? { end: Math.ceil(endSec) } : {}),
             rel: false,
           }}
-          webViewProps={{ injectedJavaScriptBeforeContentLoaded: PLAYER_PAGE_JS }}
+          webViewProps={{
+            injectedJavaScriptBeforeContentLoaded: fadeConfigJS(startSec, endSec, currentClip.videoId) + PLAYER_PAGE_JS,
+          }}
           onChangeState={onStateChange}
           onReady={onReady}
           onError={(e) => setError(e)}

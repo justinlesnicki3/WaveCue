@@ -17,6 +17,7 @@ import { ClipPlaybackProvider } from './context/ClipPlaybackContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import ClipPlayerOverlay from './components/ClipPlayerOverlay';
 import { navigationRef } from './navigation/navigationRef';
+import NewSetAlertTaps from './components/NewSetAlertTaps';
 import SearchScreen from './screens/SearchScreen';
 import MyDJsScreen from './screens/MyDJsScreen';
 import NewSetsScreen from './screens/NewSetsScreen';
@@ -185,6 +186,8 @@ function AppInner() {
         </Stack.Navigator>
         {/* the app's one YouTube player: full size on the clip screen, mini player elsewhere */}
         {session && <ClipPlayerOverlay />}
+        {/* tapping a "New set from ..." notification opens New Sets */}
+        {session && <NewSetAlertTaps />}
       </NavigationContainer>
     </ClipPlaybackProvider>
     </AppProvider>

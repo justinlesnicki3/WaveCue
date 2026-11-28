@@ -1,11 +1,24 @@
 // screens/SettingsScreen.js
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, AppState } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { getUser, signOut } from '../services/authService';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import {
+  getAlertStatus,
+  enableNewSetAlerts,
+  openPhoneSettings,
+} from '../services/notificationService';
+
+// What the New set alerts row says for each permission state
+const ALERT_TEXT = {
+  granted: "On. You'll get a notification when a DJ you follow posts a new set.",
+  undetermined: 'Get a notification when a DJ you follow posts a new set.',
+  denied: "Notifications are turned off for WaveCue in your phone's settings.",
+  unavailable: 'Notifications only work on a real phone.',
+};
 
 // Appearance options: follow the phone's setting, or always light / always dark
 const APPEARANCE = [
@@ -19,6 +32,23 @@ export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
+  const [alertStatus, setAlertStatus] = useState(null);
+
+  // check again whenever the app comes back (they may have changed it in phone Settings)
+  useEffect(() => {
+    const check = () => getAlertStatus().then(setAlertStatus).catch(() => {});
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, []);
+
+  const turnOnAlerts = async () => {
+    if (alertStatus === 'denied') {
+      openPhoneSettings();
+      return;
+    }
+    setAlertStatus(await enableNewSetAlerts({ ask: true }));
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -99,6 +129,27 @@ export default function SettingsScreen() {
             : 'WaveCue always uses light mode.'}
       </Text>
 
+      {/* ---------- Notifications ---------- */}
+      <Text style={styles.sectionTitle}>Notifications</Text>
+      <View style={styles.alertRow}>
+        <Ionicons
+          name={alertStatus === 'granted' ? 'notifications' : 'notifications-outline'}
+          size={22}
+          color={alertStatus === 'granted' ? colors.primary : colors.textSecondary}
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.alertTitle}>New set alerts</Text>
+          <Text style={styles.alertText}>{ALERT_TEXT[alertStatus] ?? ' '}</Text>
+        </View>
+        {(alertStatus === 'undetermined' || alertStatus === 'denied') && (
+          <TouchableOpacity style={styles.alertBtn} onPress={turnOnAlerts} activeOpacity={0.85}>
+            <Text style={styles.alertBtnText}>
+              {alertStatus === 'denied' ? 'Settings' : 'Turn on'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
         <Text style={styles.logoutText}>Log out</Text>
       </TouchableOpacity>
@@ -150,6 +201,27 @@ const makeStyles = (c) => ({
   segmentText: { color: c.textSecondary, fontSize: 14, fontWeight: '600' },
   segmentTextActive: { color: '#fff' },
   hint: { color: c.textMuted, fontSize: 13, marginTop: 8, marginBottom: 26 },
+
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.cardAlt,
+    marginBottom: 26,
+  },
+  alertTitle: { color: c.text, fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  alertText: { color: c.textSecondary, fontSize: 13, lineHeight: 18 },
+  alertBtn: {
+    backgroundColor: c.primaryFill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  alertBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
   logoutBtn: {
     backgroundColor: c.danger,

@@ -1,0 +1,7 @@
+# Supabase CLI settings (only what WaveCue uses)
+project_id = "wmjethmwwuqdgalnpbyj"
+
+[functions.notify-new-sets]
+# called by the scheduled job with a shared secret header, not a signed-in user
+verify_jwt = false
+entrypoint = "./functions/notify-new-sets/index.js"

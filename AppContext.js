@@ -9,6 +9,7 @@ import { supabase } from './lib/supabase';
 import { searchDJSets, fetchChannelSets, fetchSourceChannelSets } from './services/youtube';
 import { DJ_DATABASE } from './djData';
 import { SET_SOURCE_CHANNELS } from './config/setSources';
+import { enableNewSetAlerts } from './services/notificationService';
 
 export const AppContext = createContext();
 
@@ -185,6 +186,10 @@ export const AppProvider = ({ children }) => {
 
         const data = await loadUserData();
         if (!mounted) return;
+
+        // keep this phone's new-set alerts pointed at this account (no prompt here; the
+        // app asks the first time someone subscribes to a DJ, or from Settings)
+        enableNewSetAlerts({ ask: false }).catch(() => {});
 
         setTrackedDJs(data.trackedDJs);
         setSavedSets(data.savedSets);

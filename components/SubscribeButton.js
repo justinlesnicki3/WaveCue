@@ -3,6 +3,7 @@ import { TouchableOpacity, Text, Alert } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { ensureDjRow } from '../services/djDetailService';
 import { useTheme } from '../context/ThemeContext';
+import { enableNewSetAlerts } from '../services/notificationService';
 
 export default function SubscribeButton({
   djName,
@@ -109,6 +110,8 @@ export default function SubscribeButton({
 
       setIsSubbed(true);
       onSubbed?.();
+      // first subscribe: ask to allow notifications, so new sets by this DJ can alert them
+      enableNewSetAlerts({ ask: true }).catch(() => {});
     } catch (e) {
       Alert.alert('Subscription error', e?.message ?? 'Unknown error');
     } finally {

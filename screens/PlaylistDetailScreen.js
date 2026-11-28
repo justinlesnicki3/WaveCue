@@ -149,11 +149,14 @@ function toSecondsMaybe(value) {
   return 0;
 }
 
+// 3:24, or 1:14:45 once a clip is an hour or more into the set
 function formatTime(value) {
   const sec = toSecondsMaybe(value);
-  const m = Math.floor(sec / 60);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
   const r = Math.floor(sec % 60);
-  return `${m}:${String(r).padStart(2, '0')}`;
+  const ss = String(r).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
     let rowRef = null;

@@ -5,3 +5,8 @@ project_id = "wmjethmwwuqdgalnpbyj"
 # called by the scheduled job with a shared secret header, not a signed-in user
 verify_jwt = false
 entrypoint = "./functions/notify-new-sets/index.js"
+
+[functions.score-sets-trial]
+# same shared secret as notify-new-sets; writes to the trial tables only, never sends alerts
+verify_jwt = false
+entrypoint = "./functions/score-sets-trial/index.js"

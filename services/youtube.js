@@ -519,3 +519,17 @@ const parseISO8601Duration = duration => {
   const seconds = parseInt(match?.[3] || '0', 10);
   return Math.round(hours * 60 + minutes + seconds / 60);
 };
+
+// Full length of one video in seconds (used by the clip maker's time wheels); 0 if unknown.
+// Costs 1 unit of API quota.
+export const fetchVideoDurationSeconds = async (videoId) => {
+  if (!videoId) return 0;
+  const { data } = await axios.get(VIDEO_DETAILS_URL, {
+    params: { part: 'contentDetails', id: videoId, key: API_KEY, fields: 'items(contentDetails/duration)' },
+  });
+  const iso = data?.items?.[0]?.contentDetails?.duration;
+  const match = iso?.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 0;
+  const [, d, h, m, s] = match.map((x) => parseInt(x || '0', 10));
+  return d * 86400 + h * 3600 + m * 60 + s;
+};

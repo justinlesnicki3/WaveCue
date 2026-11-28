@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { KeyboardAvoidingView, ScrollView } from 'react-native';
 import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Animated, Easing, Image, Platform } from 'react-native';
@@ -8,14 +8,20 @@ import { useAppContext } from '../AppContext';
 import { Keyboard, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context'
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
+import TimeWheel from '../components/TimeWheel';
+import { fetchVideoDurationSeconds } from '../services/youtube';
 
 import {
   validateClipInputs,
   buildLeak,
   saveLeakFlow,
+  formatClipTime,
 } from '../services/clipService'; // services for clip creation
 
 //navigation hooks
+
+const DEFAULT_CLIP_SECONDS = 30; // End starts this far after Start
+const FALLBACK_MAX_SECONDS = 6 * 3600; // if the set's length can't be looked up
 
 function ClipScreen() {
   const route = useRoute();
@@ -27,8 +33,12 @@ function ClipScreen() {
   const { addLeak, playlists, addClipToPlaylist } = useAppContext(); //gloabal state access, allow updating playlists across entrie app
 
   // local state form inputs for creating a clip from this dj set
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+  // clip times in seconds, picked on scroll wheels (no typing, so they're always valid)
+  const [start, setStart] = useState(0);
+  const [end, setEnd] = useState(DEFAULT_CLIP_SECONDS);
+  // length of the whole set; until it's known (or if it can't be fetched) allow up to 6 hours
+  const [setLength, setSetLength] = useState(null);
+  const maxTime = setLength || FALLBACK_MAX_SECONDS;
   const [clipTitle, setClipTitle] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [showPlaylistSheet, setShowPlaylistSheet] = useState(false);
@@ -37,6 +47,30 @@ function ClipScreen() {
   const formOpacity = useRef(new Animated.Value(0)).current;
   const formTranslate = useRef(new Animated.Value(-20)).current;
 
+
+  useEffect(() => {
+    let alive = true;
+    fetchVideoDurationSeconds(videoId)
+      .then((sec) => {
+        if (!alive || !(sec > 0)) return;
+        setSetLength(sec);
+        setStart((s) => Math.min(s, sec - 1));
+        setEnd((e) => Math.min(e, sec));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [videoId]);
+
+  // Start can be anything before the end of the set. If it moves past End, End follows.
+  const changeStart = (sec) => {
+    const s = Math.max(0, Math.min(sec, maxTime - 1));
+    setStart(s);
+    setEnd((e) => (e > s ? e : Math.min(maxTime, s + DEFAULT_CLIP_SECONDS)));
+  };
+  // End is always at least a second after Start and no later than the end of the set
+  const changeEnd = (sec) => setEnd(Math.max(start + 1, Math.min(sec, maxTime)));
 
   //animation function that smoothly reveals the clip creation form
   const animateFormIn = () => {
@@ -71,8 +105,8 @@ function ClipScreen() {
       }),
     ]).start(() => {
       setShowForm(false);
-      setStart('');
-      setEnd('');
+      setStart(0);
+      setEnd(Math.min(maxTime, DEFAULT_CLIP_SECONDS));
       setClipTitle('');
     });
   };
@@ -180,29 +214,23 @@ function ClipScreen() {
               blurOnSubmit={false}
             />
             
-            {/*start time input section*/}
-            <Text style={styles.label}>Start Time</Text>
-            <TextInput
-              style={styles.input}
-              placeholderTextColor={colors.placeholder}
-              placeholder="e.g. 3:24"
-              value={start}
-              onChangeText={setStart}
-              returnKeyType="next"
-              blurOnSubmit={false}
-            />
+            {/*start / end time wheels*/}
+            <View style={styles.timeHeader}>
+              <Text style={styles.label}>Start Time</Text>
+              <Text style={styles.timeValue}>{formatClipTime(start)}</Text>
+            </View>
+            <TimeWheel value={start} max={maxTime - 1} onChange={changeStart} />
 
-            {/*end time input section*/}
-            <Text style={styles.label}>End Time</Text>
-            <TextInput
-              style={styles.input}
-              placeholderTextColor={colors.placeholder}
-              placeholder="e.g. 5:36"
-              value={end}
-              onChangeText={setEnd}
-              returnKeyType="done"
-              blurOnSubmit={true}
-            />
+            <View style={styles.timeHeader}>
+              <Text style={styles.label}>End Time</Text>
+              <Text style={styles.timeValue}>{formatClipTime(end)}</Text>
+            </View>
+            <TimeWheel value={end} max={maxTime} onChange={changeEnd} />
+
+            <Text style={styles.timeSummary}>
+              Clip length {formatClipTime(end - start)}
+              {setLength ? `  ·  Set length ${formatClipTime(setLength)}` : ''}
+            </Text>
 
             {/*opens the playlist sheet (or "create a playlist" if none exist yet)*/}
             <TouchableOpacity style={styles.saveButton} onPress={handleOpenPlaylistSheet}>
@@ -251,6 +279,9 @@ const makeStyles = (c) => ({
   saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   cancelButton: { paddingVertical: 10, alignItems: 'center', marginTop: 10 },
   cancelText: { color: c.textMuted, fontSize: 15 },
+  timeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 },
+  timeValue: { fontSize: 14, fontWeight: '700', color: c.text, marginBottom: 4, fontVariant: ['tabular-nums'] },
+  timeSummary: { fontSize: 13, color: c.textMuted, textAlign: 'center', marginTop: 12 },
 });
 
 export default ClipScreen;

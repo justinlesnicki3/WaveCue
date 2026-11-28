@@ -21,8 +21,10 @@ const MAX_SEARCHES_PER_RUN = 30;
 // (djNames: which of the given DJs it's a set by)
 
 // skipVideoIds: Set of video ids already announced
+// plusChannelIds: Set of channel ids whose titles may have a "+"
 export async function findNewSets(opts) {
   const { apiKey, djs, sourceChannels, since, includeSearch, skipVideoIds = new Set() } = opts;
+  const plusChannelIds = opts.plusChannelIds ?? new Set();
   const log = opts.log ?? (() => {});
   let quotaUsed = 0;
 
@@ -144,6 +146,7 @@ export async function findNewSets(opts) {
       return isLikelySet(title, channel, c.djName, {
         officialChannel: ownUpload,
         commonName: !!dj?.commonName,
+        allowPlus: plusChannelIds.has(video.snippet?.channelId),
       });
     });
     if (!ok.length) continue;

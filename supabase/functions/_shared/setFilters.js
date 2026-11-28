@@ -73,6 +73,11 @@ export const parseISO8601Duration = duration => {
   return Math.round(hours * 60 + minutes + seconds / 60);
 };
 
+// Plus signs (normal and full-width) usually mean a fan-made mashup ("Artist A + Artist B"),
+// but festival / label channels and DJs' own channels use them for artists playing
+// together, so they're only blocked on other channels (see allowPlus below).
+const plusSigns = ['+', '＋'];
+
 const blacklist = [
   'interview',
   'reaction',
@@ -115,8 +120,6 @@ const blacklist = [
   'above the clouds',
   'in the clouds',
   'head in clouds',
-  '+', // fan-made mashups ("Artist A + Artist B")
-  '＋', // full-width plus, same thing
   // Genre labels in a title: almost always fan-made playlists/mixes aimed at that crowd
   // ("Melodic House Mix 2026 | Gorgon City, ..."). Real sets are titled by artist + event.
   'uk garage',
@@ -221,17 +224,20 @@ const setKeywords = [
 ];
 
 // officialChannel: posted on the DJ's own channel, so the name checks are skipped
+// allowPlus: posted on a festival / label channel or any DJ's official channel (checked by
+//   channel id), so a "+" in the title is fine
 // commonName: the DJ's name must stand alone in the title (see standaloneNamePattern)
 export const isLikelySet = (
   title,
   channelTitle,
   djName,
-  { officialChannel = false, commonName = false } = {}
+  { officialChannel = false, commonName = false, allowPlus = false } = {}
 ) => {
   const lowerTitle = (title || '').toLowerCase();
 
   const hasDJName = officialChannel || mentionsDJ(title, channelTitle, djName, commonName);
   const hasSetKeyword = setKeywords.some(k => lowerTitle.includes(k));
+  const hasPlus = !allowPlus && plusSigns.some((p) => lowerTitle.includes(p));
   const hasBlacklisted =
     blacklist.some(b => lowerTitle.includes(b)) || blockedWordPattern.test(title || '');
   const hasBlockedArtist = blockedArtistPattern.test(title || '');
@@ -243,6 +249,7 @@ export const isLikelySet = (
   else if (!hasDJName) console.log('!! Skipped (no DJ name):', title);
   else if (!hasSetKeyword) console.log('!! Skipped (no keyword):', title);
   else if (hasBlacklisted) console.log('!! Skipped (blacklisted):', title);
+  else if (hasPlus) console.log('!! Skipped (plus sign):', title);
   else if (hasBlockedArtist) console.log('!! Skipped (blocked artist):', title);
   else if (hasEmoji) console.log('!! Skipped (emoji in title):', title);
   else if (hasArtistList) console.log('!! Skipped (lists 3+ artists):', title);
@@ -252,6 +259,7 @@ export const isLikelySet = (
     hasDJName &&
     hasSetKeyword &&
     !hasBlacklisted &&
+    !hasPlus &&
     !hasBlockedArtist &&
     !hasEmoji &&
     !hasArtistList

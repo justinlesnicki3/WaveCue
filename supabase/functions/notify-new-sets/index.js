@@ -16,6 +16,12 @@ const LOOKBACK_HOURS = 48; // only sets published this recently count as "new"
 const SEARCH_EVERY_HOURS = 3; // YouTube searches (for DJs without a channel) are expensive
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
+// Festival / label channels and every DJ's official channel (not just followed DJs'):
+// a "+" in a title is fine there
+const PLUS_CHANNEL_IDS = new Set(
+  [...config.sourceChannels, ...config.djs].map((c) => c.channelId).filter(Boolean)
+);
+
 const norm = (s) => (s ?? '').trim().toLowerCase();
 
 Deno.serve(async (req) => {
@@ -101,6 +107,7 @@ Deno.serve(async (req) => {
       apiKey: Deno.env.get('YOUTUBE_API_KEY'),
       djs,
       sourceChannels: config.sourceChannels,
+      plusChannelIds: PLUS_CHANNEL_IDS,
       since,
       includeSearch,
       skipVideoIds: skip,

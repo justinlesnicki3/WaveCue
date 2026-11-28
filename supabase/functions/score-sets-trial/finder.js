@@ -31,7 +31,15 @@ async function forEach(items, fn, onError) {
 // scored: Set of "videoId|djName" already scored on an earlier run. Their score is final, so
 //   they're only reported back with which searches found them this time.
 // Returns { results, seenAgain, searches, quotaUnits, errors, searchesOk }
-export async function findAndScore({ apiKey, djs, sourceChannels, since, scored = new Set() }) {
+// plusChannelIds: Set of channel ids whose titles may have a "+"
+export async function findAndScore({
+  apiKey,
+  djs,
+  sourceChannels,
+  since,
+  scored = new Set(),
+  plusChannelIds = new Set(),
+}) {
   let searches = 0;
   let quotaUnits = 0; // everything except searches
   let searchesOk = 0;
@@ -129,7 +137,12 @@ export async function findAndScore({ apiKey, djs, sourceChannels, since, scored 
     const dj = djByName.get(entry.djName);
     if (!v || v.live || v.min < MIN_SET_MINUTES || new Date(v.publishedAt) < since) continue;
     const own = !!dj.channelId && v.channelId === dj.channelId;
-    if (!isLikelySet(v.title, v.channel, dj.name, { officialChannel: own, commonName: !!dj.commonName })) continue;
+    const passes = isLikelySet(v.title, v.channel, dj.name, {
+      officialChannel: own,
+      commonName: !!dj.commonName,
+      allowPlus: plusChannelIds.has(v.channelId),
+    });
+    if (!passes) continue;
     candidates.push({ ...entry, v, kind: own ? 'own' : sourceIds.has(v.channelId) ? 'source' : 'other' });
   }
 

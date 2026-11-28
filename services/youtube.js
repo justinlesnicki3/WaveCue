@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { YOUTUBE_API_KEY } from '@env';
 import { DJ_DATABASE } from '../djData';
+import { SET_SOURCE_CHANNELS } from '../config/setSources';
 // the set filters live with the notification server so both use exactly the same rules
 import {
   isLikelySet,
@@ -19,6 +20,12 @@ const PLAYLIST_ITEMS_URL = 'https://www.googleapis.com/youtube/v3/playlistItems'
 // djData's entry for a DJ (any capitalization); undefined for DJs that aren't in it
 const DJ_BY_NAME = new Map(DJ_DATABASE.map((dj) => [dj.name.trim().toLowerCase(), dj]));
 const findDJ = (name) => DJ_BY_NAME.get((name || '').trim().toLowerCase());
+
+// Festival / label channels and every DJ's official channel: a "+" in a title is fine there
+const PLUS_CHANNEL_IDS = new Set([
+  ...SET_SOURCE_CHANNELS.map((c) => c.channelId),
+  ...DJ_DATABASE.map((dj) => dj.youtubeChannelId).filter(Boolean),
+]);
 
 // Skip uploads from channels smaller than this (filters out most fan re-uploads)
 const MIN_CHANNEL_SUBSCRIBERS = 100;
@@ -279,6 +286,7 @@ const videosToSets = async (videoIds, djName, { signal, officialChannel = false 
       isLikelySet(title, channel, djName, {
         officialChannel: ownUpload,
         commonName: !!dj?.commonName,
+        allowPlus: PLUS_CHANNEL_IDS.has(video.snippet?.channelId),
       })
     );
   });

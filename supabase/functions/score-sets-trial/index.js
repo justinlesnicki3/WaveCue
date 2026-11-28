@@ -16,6 +16,12 @@ import config from '../_shared/djChannels.json' with { type: 'json' };
 const LOOKBACK_DAYS = 7; // only videos posted this recently
 const MAX_DJS = 40; // 2 searches each, 4 runs a day = at most 320 of the 1,000 daily searches
 
+// Festival / label channels and every DJ's official channel (not just followed DJs'):
+// a "+" in a title is fine there
+const PLUS_CHANNEL_IDS = new Set(
+  [...config.sourceChannels, ...config.djs].map((c) => c.channelId).filter(Boolean)
+);
+
 const norm = (s) => (s ?? '').trim().toLowerCase();
 const check = ({ data, error }) => {
   if (error) throw new Error(error.message);
@@ -83,6 +89,7 @@ Deno.serve(async (req) => {
       apiKey: Deno.env.get('YOUTUBE_API_KEY'),
       djs,
       sourceChannels: config.sourceChannels,
+      plusChannelIds: PLUS_CHANNEL_IDS,
       since,
       scored: new Set(existing.keys()),
     });

@@ -10,6 +10,7 @@ import { searchDJSets, fetchChannelSets, fetchSourceChannelSets } from './servic
 import { DJ_DATABASE } from './djData';
 import { SET_SOURCE_CHANNELS } from './config/setSources';
 import { enableNewSetAlerts } from './services/notificationService';
+import { isSameMoment } from './services/clipQueue';
 
 export const AppContext = createContext();
 
@@ -139,6 +140,7 @@ async function loadUserData() {
       end: c.end_sec,
       playlistId: c.playlist_id,
       createdAt: c.created_at,
+      isFavorite: !!c.is_favorite,
     });
     return acc;
   }, {});
@@ -429,6 +431,9 @@ export const AppProvider = ({ children }) => {
     end_sec: endSec,
   };
 
+  // a copy of a favorite clip is a favorite too
+  if (clip.isFavorite) payload.is_favorite = true;
+
   const { data: inserted, error } = await supabase
     .from('clips')
     .insert([payload])
@@ -453,6 +458,7 @@ export const AppProvider = ({ children }) => {
         end: inserted.end_sec,
         playlistId: inserted.playlist_id,
         createdAt: inserted.created_at,
+        isFavorite: !!inserted.is_favorite,
       };
 
       return { ...p, clips: [...(p.clips || []), newClip] };
@@ -485,6 +491,40 @@ export const AppProvider = ({ children }) => {
           : p
       )
     );
+  };
+
+  // Star or unstar a clip. The star belongs to that part of the set, so every copy of the
+  // clip (in any playlist) changes with it. Shows right away, and goes back if saving fails.
+  const setClipFavorite = async (clip, isFavorite) => {
+    const apply = (value) =>
+      setPlaylists((prev) =>
+        prev.map((p) =>
+          p.clips?.some((c) => isSameMoment(c, clip))
+            ? { ...p, clips: p.clips.map((c) => (isSameMoment(c, clip) ? { ...c, isFavorite: value } : c)) }
+            : p
+        )
+      );
+
+    apply(isFavorite);
+    try {
+      const userId = await getUserId();
+      if (!userId) throw new Error('Not logged in');
+
+      const { data, error } = await supabase
+        .from('clips')
+        .update({ is_favorite: isFavorite })
+        .eq('user_id', userId)
+        .eq('video_id', clip.videoId)
+        .eq('start_sec', toSeconds(clip.start))
+        .eq('end_sec', toSeconds(clip.end))
+        .select('id');
+      if (error) throw error;
+      // a blocked update isn't an error in Supabase, it just changes nothing
+      if (!data?.length) throw new Error('The change could not be saved.');
+    } catch (e) {
+      apply(!isFavorite);
+      throw e;
+    }
   };
 
   // ---------- YouTube refresh ----------
@@ -623,6 +663,7 @@ export const AppProvider = ({ children }) => {
         addPlaylist,
         addClipToPlaylist,
         removeClipFromPlaylist,
+        setClipFavorite,
         removePlaylist,
         renamePlaylist,
 

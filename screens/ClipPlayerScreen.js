@@ -29,6 +29,7 @@ import {
 } from '../services/clipPlayerService';
 
 import { confirmDeleteClip, deleteClipFromPlaylist } from '../services/playlistService';
+import { currentClipOf, playKeyOf } from '../services/clipQueue';
 
 const BG = '#0e0e12';
 const PLAY_RED = '#e62117';
@@ -47,9 +48,18 @@ const PANEL_MS = 260;
 const PANEL_ROW_H = 64;
 
 // Every clip in the playlist, with the current one highlighted. Tapping a clip plays it.
-function PlaylistPanel({ clips, currentIndex, playing, playlistName, onSelect, onClose }) {
+// (queuedPlaying: a queued clip is playing, so none of the playlist's clips is.)
+function PlaylistPanel({
+  clips,
+  currentIndex,
+  queuedPlaying,
+  playing,
+  playlistName,
+  onSelect,
+  onClose,
+}) {
   const renderRow = ({ item: clip, index }) => {
-    const isCurrent = index === currentIndex;
+    const isCurrent = !queuedPlaying && index === currentIndex;
     const dj = findDjForSetTitle(clip.djSetTitle);
     const s = toSecondsMaybe(clip.start);
     const e = toSecondsMaybe(clip.end);
@@ -168,7 +178,7 @@ export default function ClipPlayerScreen() {
   const { width, height } = useWindowDimensions();
   const params = route.params ?? {};
 
-  const { removeClipFromPlaylist } = useAppContext();
+  const { playlists, removeClipFromPlaylist } = useAppContext();
 
   // Playback lives app-wide (context/ClipPlaybackContext.js) so it can continue in the
   // mini player after you leave this screen. `resume` = reopened from the mini player.
@@ -196,7 +206,10 @@ export default function ClipPlayerScreen() {
   const clips = session?.clips ?? [];
   const currentIndex = session?.index ?? 0;
   const playlistName = session?.playlistName;
-  const currentClip = clips[currentIndex] ?? null;
+  // a clip from the queue plays in place of the playlist's clip, which keeps its spot
+  const currentClip = currentClipOf(session);
+  const queuedPlaying = !!session?.queued;
+  const playKey = playKeyOf(session);
 
   const playerOpen = pb.open;
   const { playing, ended, error: playerError } = pb;
@@ -204,19 +217,19 @@ export default function ClipPlayerScreen() {
   const endSec = toSecondsMaybe(currentClip?.end);
 
   // ---------- Slide between clips ----------
-  // Whenever the clip changes within this playlist (Next, Previous, "From this set", or
-  // autoplay moving on), keep the old clip's top section on screen for a moment and slide it
+  // Whenever the clip changes within this session (Next, Previous, the queue, "From this
+  // set", or autoplay moving on), keep the old clip's top section on screen for a moment and slide it
   // out while the new one slides in. 1 = moving forward (new comes from the right).
   const slide = useRef(new Animated.Value(1)).current;
   const [outgoing, setOutgoing] = useState(null); // { clip, index } being slid away
   const [slideDir, setSlideDir] = useState(1);
-  const shownRef = useRef({ clips, index: currentIndex });
+  const shownRef = useRef({ clips, index: currentIndex, clip: currentClip, playKey });
 
   useEffect(() => {
     const prev = shownRef.current;
-    shownRef.current = { clips, index: currentIndex };
-    if (prev.clips !== clips || prev.index === currentIndex) return;
-    const oldClip = prev.clips[prev.index];
+    shownRef.current = { clips, index: currentIndex, clip: currentClip, playKey };
+    if (prev.clips !== clips || prev.playKey === playKey) return;
+    const oldClip = prev.clip;
     if (!oldClip) return;
 
     // direction of the last move (shuffle can go "forward" to an earlier clip)
@@ -232,7 +245,7 @@ export default function ClipPlayerScreen() {
     }).start(({ finished }) => {
       if (finished) setOutgoing(null);
     });
-  }, [clips, currentIndex, slide]);
+  }, [clips, currentIndex, playKey, slide]);
 
   const incomingX = slide.interpolate({ inputRange: [0, 1], outputRange: [slideDir * width, 0] });
   const outgoingX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, -slideDir * width] });
@@ -349,7 +362,7 @@ export default function ClipPlayerScreen() {
 
   // Picking a clip from "From this set" switches to it and starts it playing
   const handleSelectSetClip = (index) => {
-    if (index === currentIndex) {
+    if (index === currentIndex && !queuedPlaying) {
       if (inApp && !playerOpen) pb.play();
       else if (inApp && ended) pb.replay();
       return;
@@ -360,7 +373,7 @@ export default function ClipPlayerScreen() {
 
   // Picking a clip from the playlist panel plays it and closes the panel
   const handleSelectFromPanel = (index) => {
-    if (index !== currentIndex) pb.selectIndex(index);
+    if (index !== currentIndex || queuedPlaying) pb.selectIndex(index);
     if (inApp && !playerOpen) pb.play();
     closePanel();
   };
@@ -379,14 +392,19 @@ export default function ClipPlayerScreen() {
 
   const handleDelete = () => {
     setMenuOpen(false);
+    // a queued clip can come from a different playlist than the one that's open
+    const fromPlaylist = queuedPlaying
+      ? playlists.find((p) => p.id === currentClip.playlistId)?.name
+      : playlistName;
     confirmDeleteClip({
       clip: currentClip,
-      playlistName,
+      playlistName: fromPlaylist,
       onConfirm: () => {
         pb.close(); // stop the clip being deleted
+        pb.removeClipFromQueue(currentClip.id);
         deleteClipFromPlaylist({
           clip: currentClip,
-          playlistName,
+          playlistName: fromPlaylist,
           removeClipFromPlaylist,
           navigation,
         });
@@ -424,10 +442,10 @@ export default function ClipPlayerScreen() {
 
       {/* ---------- Top right: position in the playlist, then the ⋯ menu ---------- */}
       <View style={[styles.headerRight, { top: insets.top + 8 }]}>
-        {clips.length > 1 && (
+        {(clips.length > 1 || queuedPlaying) && (
           <View style={styles.positionPill}>
             <Text style={styles.positionText}>
-              {currentIndex + 1} / {clips.length}
+              {queuedPlaying ? 'From queue' : `${currentIndex + 1} / ${clips.length}`}
             </Text>
           </View>
         )}
@@ -588,12 +606,56 @@ export default function ClipPlayerScreen() {
             </TouchableOpacity>
           )}
 
+          {/* ---------- Queue: plays before the rest of the playlist ---------- */}
+          {inApp && pb.queue.length > 0 && (
+            <View style={styles.setSection}>
+              <View style={styles.queueHeader}>
+                <Text style={[styles.sectionTitle, styles.queueTitle]}>
+                  Up next · {pb.queue.length} {pb.queue.length === 1 ? 'clip' : 'clips'}
+                </Text>
+                <TouchableOpacity onPress={pb.clearQueue} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Text style={styles.queueClear}>Clear</Text>
+                </TouchableOpacity>
+              </View>
+              {pb.queue.map(({ qid, clip }) => {
+                const dj = findDjForSetTitle(clip.djSetTitle);
+                return (
+                  <TouchableOpacity
+                    key={qid}
+                    style={styles.setClipRow}
+                    onPress={() => pb.playQueued(qid)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="play-circle" size={22} color="#8a8a96" />
+                    <View style={styles.setClipText}>
+                      <Text style={styles.setClipTitle} numberOfLines={1}>
+                        {clip.title}
+                      </Text>
+                      <Text style={styles.setClipTime} numberOfLines={1}>
+                        {dj ? `${dj.name} · ` : ''}
+                        {formatTime(clip.start)} – {formatTime(clip.end)}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => pb.removeFromQueue(qid)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${clip.title} from the queue`}
+                    >
+                      <Ionicons name="close" size={20} color="#8a8a96" />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
           {/* ---------- Other clips from the same set ---------- */}
           {setClips.length > 1 && (
             <View style={styles.setSection}>
               <Text style={styles.sectionTitle}>From this set · {setClips.length} clips</Text>
               {setClips.map(({ clip, index }) => {
-                const isCurrent = index === currentIndex;
+                const isCurrent = !queuedPlaying && index === currentIndex;
                 const s = toSecondsMaybe(clip.start);
                 const e = toSecondsMaybe(clip.end);
                 return (
@@ -632,6 +694,7 @@ export default function ClipPlayerScreen() {
             <PlaylistPanel
               clips={clips}
               currentIndex={currentIndex}
+              queuedPlaying={queuedPlaying}
               playing={playing}
               playlistName={playlistName}
               onSelect={handleSelectFromPanel}
@@ -806,6 +869,14 @@ const styles = StyleSheet.create({
 
   middle: { flex: 1, marginBottom: 12 },
   setSection: { marginTop: 14 },
+  queueHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  queueTitle: { marginBottom: 0 },
+  queueClear: { color: '#8fa3f0', fontSize: 13, fontWeight: '700', paddingHorizontal: 4 },
   sectionTitle: {
     color: '#c9c9d4',
     fontSize: 12,

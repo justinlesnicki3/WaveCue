@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   View,
@@ -18,13 +18,21 @@ import { useAppContext } from '../AppContext';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ClipMenu from '../components/ClipMenu';
+import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
+import { Toast, useToast } from '../components/Toast';
+import { isSameMoment } from '../services/clipQueue';
+import { openYouTubeAt } from '../utils/openYouTubeAt';
+
+const STAR = '#ffd54a';
 
 function norm(s) {
   return (s || '').trim().toLowerCase();
 }
 
 export default function PlaylistDetailScreen() {
-  const { playlists, removeClipFromPlaylist, renamePlaylist } = useAppContext();
+  const { playlists, removeClipFromPlaylist, renamePlaylist, addClipToPlaylist, setClipFavorite } =
+    useAppContext();
   const playback = useClipPlayback();
   const route = useRoute();
   const navigation = useNavigation();
@@ -79,6 +87,7 @@ export default function PlaylistDetailScreen() {
       // don't leave a deleted clip playing in the player / mini player
       if (playback.currentClip?.id === clip.id) playback.close();
       await removeClipFromPlaylist(playlistName, clip.id);
+      playback.removeClipFromQueue(clip.id);
       openRowRef.current = null;
     } catch (e) {
       Alert.alert('Could not delete clip', e?.message ?? 'Please try again.');
@@ -119,6 +128,105 @@ export default function PlaylistDetailScreen() {
     const shuffledClips = [...clips].sort(() => Math.random() - 0.5);
     playClips(shuffledClips);
   };
+
+  // ---------- Each clip's ⋯ menu ----------
+  const dotsRefs = useRef(new Map()); // clip id -> its ⋯ button
+  const [menu, setMenu] = useState(null); // { clip, anchor, obstacle }
+  const [addingClip, setAddingClip] = useState(null); // clip being added to another playlist
+  const { toast, showToast } = useToast();
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const openMenu = (clip) => {
+    openRowRef.current?.close();
+    dotsRefs.current.get(clip.id)?.measureInWindow((x, y, w, h) => {
+      setMenu({
+        clip,
+        anchor: { top: y, bottom: y + h },
+        obstacle: playback.miniRectRef.current,
+      });
+    });
+  };
+
+  const toggleFavorite = async (clip) => {
+    try {
+      await setClipFavorite(clip, !clip.isFavorite);
+    } catch (e) {
+      Alert.alert('Could not save favorite', e?.message ?? 'Please try again.');
+    }
+  };
+
+  // Queued clips need something to play after. If nothing has been started, they wait.
+  const addToQueue = (clip, next) => {
+    if (next) playback.queueNext(clip);
+    else playback.queueLast(clip);
+    if (!playback.open) showToast('Added to queue. Play any clip to start.');
+    else showToast(next ? 'Playing next' : 'Added to queue');
+  };
+
+  const addToPlaylist = async (name) => {
+    const clip = addingClip;
+    if (!clip) return;
+    const target = playlists.find((p) => norm(p.name) === norm(name));
+    if (target?.clips?.some((c) => isSameMoment(c, clip))) {
+      Alert.alert('Already added', `This clip is already in "${target.name}".`);
+      return;
+    }
+    try {
+      // use the existing playlist's exact name, so "top IDs" doesn't make a second "top ids"
+      await addClipToPlaylist(target?.name ?? name, clip);
+      setAddingClip(null);
+      showToast(`Added to ${target?.name ?? name}`);
+    } catch (e) {
+      Alert.alert('Could not add clip', e?.message ?? 'Please try again.');
+    }
+  };
+
+  // The full set, from the beginning
+  const goToSet = async (clip) => {
+    playback.pause();
+    try {
+      await openYouTubeAt({ videoId: clip.videoId, start: 0 });
+    } catch (e) {
+      Alert.alert('Could not open YouTube', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const menuItems = (clip) => [
+    {
+      key: 'favorite',
+      icon: clip.isFavorite ? 'star' : 'star-outline',
+      iconColor: clip.isFavorite ? STAR : undefined,
+      label: clip.isFavorite ? 'Remove Favorite' : 'Favorite',
+      onPress: () => toggleFavorite(clip),
+    },
+    {
+      key: 'playlist',
+      icon: 'add-circle-outline',
+      label: 'Add to Playlist',
+      onPress: () => setAddingClip(clip),
+    },
+    {
+      key: 'next',
+      icon: 'play-skip-forward-outline',
+      label: 'Play Next',
+      divider: true,
+      onPress: () => addToQueue(clip, true),
+    },
+    {
+      key: 'queue',
+      icon: 'list-outline',
+      label: 'Add to Queue',
+      onPress: () => addToQueue(clip, false),
+    },
+    {
+      key: 'set',
+      icon: 'logo-youtube',
+      label: 'Go to Set',
+      sub: clip.djSetTitle || undefined,
+      divider: true,
+      onPress: () => goToSet(clip),
+    },
+  ];
 
   const renderClip = ({ item }) => {
     const thumbnailURL =
@@ -203,13 +311,37 @@ function formatTime(value) {
             <View style={styles.cardContent}>
               <Image source={{ uri: thumbnailURL || '' }} style={styles.thumbnail} />
               <View style={styles.textContent}>
-                <Text style={styles.clipTitle} numberOfLines={1}>
-                  {item.title}
-                </Text>
+                <View style={styles.titleRow}>
+                  {item.isFavorite && (
+                    <Ionicons
+                      name="star"
+                      size={14}
+                      color={STAR}
+                      style={styles.star}
+                      accessibilityLabel="Favorite"
+                    />
+                  )}
+                  <Text style={styles.clipTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                </View>
                 <Text style={styles.clipTime}>
                   {formatTime(item.start)} - {formatTime(item.end)}
                 </Text>
               </View>
+              <TouchableOpacity
+                ref={(r) => {
+                  if (r) dotsRefs.current.set(item.id, r);
+                  else dotsRefs.current.delete(item.id);
+                }}
+                style={styles.dots}
+                hitSlop={hit}
+                onPress={() => openMenu(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`More options for ${item.title}`}
+              >
+                <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+              </TouchableOpacity>
             </View>
           </LinearGradient>
         </TouchableOpacity>
@@ -234,6 +366,7 @@ function formatTime(value) {
   }
 
   return (
+    <View style={styles.root}>
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.headerRow}>
         <TouchableOpacity
@@ -300,15 +433,38 @@ function formatTime(value) {
           keyExtractor={(item) => String(item.id)}   //  always string
           renderItem={renderClip}
           showsVerticalScrollIndicator={false}
+          // room to scroll the last clips (and their ... buttons) above the mini player
+          contentContainerStyle={{ paddingBottom: playback.open ? 360 : 20 }}
         />
       )}
     </SafeAreaView>
+
+      {menu && (
+        <ClipMenu
+          anchor={menu.anchor}
+          obstacle={menu.obstacle}
+          items={menuItems(menu.clip)}
+          onClose={closeMenu}
+        />
+      )}
+
+      <PlaylistPickerSheet
+        visible={!!addingClip}
+        playlists={playlists}
+        onSelect={addToPlaylist}
+        onClose={() => setAddingClip(null)}
+      />
+
+      {/* stays clear of the mini player: at the bottom if that's in a top corner */}
+      <Toast toast={toast} atBottom={(playback.miniRectRef.current?.y ?? Infinity) < 200} />
+    </View>
   );
 }
 
 const hit = { top: 10, bottom: 10, left: 10, right: 10 };
 
 const makeStyles = (c) => ({
+  root: { flex: 1, backgroundColor: c.bg },
   container: { flex: 1, padding: 20, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
@@ -366,7 +522,10 @@ const makeStyles = (c) => ({
     backgroundColor: c.danger,
   },
   swipeDeleteText: { color: '#fff', fontWeight: '700', fontSize: 13, marginTop: 2 },
-  clipTitle: { fontSize: 16, fontWeight: '600', color: '#fff', marginBottom: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  star: { marginRight: 5 },
+  clipTitle: { flexShrink: 1, fontSize: 16, fontWeight: '600', color: '#fff' },
+  dots: { paddingLeft: 10, paddingVertical: 8 },
   clipTime: { fontSize: 14, color: '#ccc' },
   empty: { marginTop: 40, textAlign: 'center', color: c.textMuted, fontSize: 16 },
   actionButton: {

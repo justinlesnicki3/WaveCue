@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { toSecondsMaybe } from '../services/clipPlayerService';
+import { currentClipOf, playKeyOf } from '../services/clipQueue';
 
 // App-wide clip playback. One YouTube player lives at the top of the app (see
 // components/ClipPlayerOverlay.js) so a clip keeps playing while you move around:
@@ -15,7 +16,8 @@ const ClipPlaybackContext = createContext(null);
 export function ClipPlaybackProvider({ children }) {
   const playerRef = useRef(null);
 
-  // { clips, index, playlistName } for whatever the clip screen last opened
+  // { clips, index, playlistName, queued } for whatever the clip screen last opened.
+  // `queued` is set while a clip from the queue plays (see services/clipQueue.js)
   const [session, setSession] = useState(null);
   const [open, setOpen] = useState(false); // player visible (full or mini)
   const [playing, setPlaying] = useState(false);
@@ -27,6 +29,41 @@ export function ClipPlaybackProvider({ children }) {
 
   const sessionRef = useRef(null);
   sessionRef.current = session;
+
+  // Where the mini player is on screen ({ x, y, width, height }), or null when it isn't
+  // showing. Kept up to date by ClipPlayerOverlay so menus can stay off it.
+  const miniRectRef = useRef(null);
+
+  // ---------- Queue (Play Next / Add to Queue) ----------
+  // Clips picked from a clip's ⋯ menu: [{ qid, clip }]. They play before the rest of the
+  // playlist, in order. Lasts until the app closes or the user signs out.
+  const [queue, setQueueState] = useState([]);
+  const queueRef = useRef(queue); // always current, even between renders
+  const nextQueueId = useRef(1);
+  const updateQueue = useCallback((change) => {
+    queueRef.current = change(queueRef.current);
+    setQueueState(queueRef.current);
+  }, []);
+
+  // Play Next: front of the queue. Add to Queue: end of the queue.
+  const queueNext = useCallback(
+    (clip) => updateQueue((q) => [{ qid: nextQueueId.current++, clip }, ...q]),
+    [updateQueue]
+  );
+  const queueLast = useCallback(
+    (clip) => updateQueue((q) => [...q, { qid: nextQueueId.current++, clip }]),
+    [updateQueue]
+  );
+  const removeFromQueue = useCallback(
+    (qid) => updateQueue((q) => q.filter((item) => item.qid !== qid)),
+    [updateQueue]
+  );
+  // when a clip is deleted, it shouldn't still be waiting to play
+  const removeClipFromQueue = useCallback(
+    (clipId) => updateQueue((q) => q.filter((item) => item.clip.id !== clipId)),
+    [updateQueue]
+  );
+  const clearQueue = useCallback(() => updateQueue(() => []), [updateQueue]);
 
   // ---------- Shuffle & loop (like a music app) ----------
   // repeatMode: 'off' (stop after the last clip), 'all' (start the playlist over),
@@ -71,7 +108,7 @@ export function ClipPlaybackProvider({ children }) {
     return step > 0 ? 0 : n - 1;
   }, []);
 
-  const currentClip = session?.clips?.[session.index] ?? null;
+  const currentClip = currentClipOf(session);
   const startSec = toSecondsMaybe(currentClip?.start);
   const endSec = toSecondsMaybe(currentClip?.end);
 
@@ -96,7 +133,7 @@ export function ClipPlaybackProvider({ children }) {
     if (playingRef.current) kickPlayback();
   }, [kickPlayback]);
 
-  const clipKey = currentClip ? currentClip.id ?? currentClip.videoId : null;
+  const clipKey = playKeyOf(session);
   useEffect(() => {
     if (!open || !playing) return;
     const timers = START_RETRY_MS.map((ms) =>
@@ -110,20 +147,44 @@ export function ClipPlaybackProvider({ children }) {
   }, [open, playing, clipKey, kickPlayback]);
 
   // ---------- Playlist continuation ----------
-  // When a clip reaches its end, play the next clip in the session (like a playlist in
-  // Apple Music); after the last one, stop and offer Replay. Both our end-time check and
-  // YouTube's own "ended" event land here, so each clip's end is handled only once
-  // (otherwise the two together would skip a clip).
+  // When a clip reaches its end, play the next queued clip, or the next clip in the playlist
+  // once the queue is empty (like a music app); after the last one, stop and offer Replay.
+  // Both our end-time check and YouTube's own "ended" event land here, so each clip's end is
+  // handled only once (otherwise the two together would skip a clip).
   const endedKeyRef = useRef(null);
-  const handleClipEnd = useCallback(() => {
+
+  // Start a clip from the queue. The playlist keeps its place and carries on afterwards.
+  const playQueued = useCallback(
+    (qid) => {
+      const item = queueRef.current.find((q) => q.qid === qid);
+      if (!item) return;
+      removeFromQueue(qid);
+      navDirRef.current = 1;
+      setSession((prev) => (prev ? { ...prev, queued: item } : prev));
+      setOpen(true);
+      setEnded(false);
+      setError(null);
+      setPlaying(true);
+    },
+    [removeFromQueue]
+  );
+
+  // forKey: the clip an end-time check was for; ignored if another clip has started since
+  const handleClipEnd = useCallback((forKey) => {
     const s = sessionRef.current;
-    const clip = s?.clips?.[s.index];
-    const key = clip ? clip.id ?? clip.videoId : null;
-    if (!key || endedKeyRef.current === key) return;
+    const clip = currentClipOf(s);
+    const key = playKeyOf(s);
+    if (!key || (forKey && forKey !== key) || endedKeyRef.current === key) return;
     endedKeyRef.current = key;
 
-    const next = repeatRef.current === 'one' ? s.index : neighborIndex(s, 1);
-    if (next === s.index) {
+    const loopOne = repeatRef.current === 'one';
+    if (!loopOne && queueRef.current.length) {
+      playQueued(queueRef.current[0].qid);
+      return;
+    }
+
+    const next = loopOne ? s.index : neighborIndex(s, 1);
+    if (loopOne || (next === s.index && !s.queued)) {
       // loop this clip (or a one-clip playlist on loop): jump back to its start
       playerRef.current?.seekTo(toSecondsMaybe(clip.start), true);
       setEnded(false);
@@ -134,7 +195,7 @@ export function ClipPlaybackProvider({ children }) {
       }, 1500);
     } else if (next != null) {
       navDirRef.current = 1;
-      setSession({ ...s, index: next });
+      setSession({ ...s, index: next, queued: null });
       setEnded(false);
       setError(null);
       setPlaying(true);
@@ -142,7 +203,7 @@ export function ClipPlaybackProvider({ children }) {
       setPlaying(false);
       setEnded(true);
     }
-  }, [neighborIndex]);
+  }, [neighborIndex, playQueued]);
 
   // Watch for the clip's end time. YouTube's own `end` setting only applies to the first
   // play-through, so we check the time ourselves (this also covers Replay).
@@ -151,11 +212,11 @@ export function ClipPlaybackProvider({ children }) {
     const timer = setInterval(async () => {
       try {
         const t = await playerRef.current?.getCurrentTime();
-        if (t != null && t >= endSec) handleClipEnd();
+        if (t != null && t >= endSec) handleClipEnd(clipKey);
       } catch {}
     }, END_CHECK_MS);
     return () => clearInterval(timer);
-  }, [open, playing, startSec, endSec, handleClipEnd]);
+  }, [open, playing, startSec, endSec, clipKey, handleClipEnd]);
 
   // Called when the clip screen opens. Keeps playing if it's the clip already loaded
   // (e.g. reopening from the mini player); otherwise loads the new clip, not yet playing.
@@ -164,7 +225,10 @@ export function ClipPlaybackProvider({ children }) {
     const prevClip = prev?.clips?.[prev.index];
     const nextClip = clips[index];
     const sameClip =
-      prevClip && nextClip && (prevClip.id ?? prevClip.videoId) === (nextClip.id ?? nextClip.videoId);
+      !prev?.queued && // a queued clip is playing, not this playlist's clip
+      prevClip &&
+      nextClip &&
+      (prevClip.id ?? prevClip.videoId) === (nextClip.id ?? nextClip.videoId);
 
     if (prev?.clips !== clips) orderRef.current = null;
     if (!sameClip) {
@@ -183,7 +247,7 @@ export function ClipPlaybackProvider({ children }) {
       const current = sessionRef.current?.index ?? 0;
       navDirRef.current = dir ?? (index >= current ? 1 : -1);
       endedKeyRef.current = null;
-      setSession((prev) => (prev ? { ...prev, index } : prev));
+      setSession((prev) => (prev ? { ...prev, index, queued: null } : prev));
       setEnded(false);
       setError(null);
       setPlaying(open);
@@ -191,19 +255,28 @@ export function ClipPlaybackProvider({ children }) {
     [open]
   );
 
-  // Next / Previous buttons (respect shuffle). They never stop at the end: Next on the last
+  // Next / Previous buttons (respect shuffle). Next plays the queue first, and Previous goes
+  // from a queued clip back to the playlist. They never stop at the end: Next on the last
   // clip goes back to the first, Previous on the first goes to the last. A one-clip playlist
   // just starts its clip over.
   const goStep = useCallback(
     (step) => {
       const s = sessionRef.current;
+      if (step > 0 && queueRef.current.length) {
+        playQueued(queueRef.current[0].qid);
+        return true;
+      }
+      if (step < 0 && s?.queued) {
+        selectIndex(s.index, -1);
+        return true;
+      }
       const target = neighborIndex(s, step, true);
       if (target == null) return false;
-      if (target === s.index) replayRef.current?.();
+      if (target === s.index && !s.queued) replayRef.current?.();
       else selectIndex(target, step);
       return true;
     },
-    [neighborIndex, selectIndex]
+    [neighborIndex, selectIndex, playQueued]
   );
   const goNext = useCallback(() => goStep(1), [goStep]);
   const goPrev = useCallback(() => goStep(-1), [goStep]);
@@ -268,6 +341,15 @@ export function ClipPlaybackProvider({ children }) {
     playerRef,
     session,
     currentClip,
+    clipKey,
+    queue,
+    queueNext,
+    queueLast,
+    playQueued,
+    removeFromQueue,
+    removeClipFromQueue,
+    clearQueue,
+    miniRectRef,
     startSec,
     endSec,
     open,

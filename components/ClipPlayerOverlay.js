@@ -194,6 +194,8 @@ export default function ClipPlayerOverlay() {
   const {
     playerRef,
     currentClip,
+    clipKey,
+    miniRectRef,
     startSec,
     endSec,
     open,
@@ -223,6 +225,17 @@ export default function ClipPlayerOverlay() {
   useEffect(() => {
     if (!mini) hideControls();
   }, [mini]);
+
+  // Let menus know where the mini player is, so they don't cover it
+  const miniShowing = mini && open && !!currentClip && !error;
+  useEffect(() => {
+    miniRectRef.current = miniShowing
+      ? { ...cornerPos(corner), width: MINI_SIZE, height: MINI_HEIGHT }
+      : null;
+    return () => {
+      miniRectRef.current = null;
+    };
+  }, [miniShowing, corner, screenW, screenH, insets.top, insets.bottom]);
 
   // Jump within the clip, never before its start or past its end
   const seekBy = async (delta) => {
@@ -291,7 +304,7 @@ export default function ClipPlayerOverlay() {
         style={[styles.video, { width, height }]}
       >
         <YoutubePlayer
-          key={currentClip.id ?? currentClip.videoId}
+          key={clipKey}
           ref={playerRef}
           width={width}
           height={height}

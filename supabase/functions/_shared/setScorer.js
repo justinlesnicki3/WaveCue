@@ -69,27 +69,127 @@ const FILLER = new Set(
 );
 const words = (title, dj) => {
   const skip = new Set(norm(dj).split(/[^a-z0-9]+/));
-  return new Set(norm(title).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !FILLER.has(w) && !skip.has(w)));
+  return new Set(norm(title).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !FILLER.has(w) && !GENERIC.has(w) && !skip.has(w)));
 };
-export const findCopy = (v, dj, known) => {
+// Exact length in seconds (PT1H2M3S -> 3723); 0 if unknown
+export const exactSeconds = (iso) => {
+  const m = (iso ?? '').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!m) return 0;
+  const [d, h, min, s] = m.slice(1).map((x) => parseInt(x ?? '0', 10));
+  return d * 86400 + h * 3600 + min * 60 + s;
+};
+
+const SAME_LENGTH = 2; // seconds: near enough to be the very same recording
+const CLOSE_LENGTH = 10; // seconds: suspicious, but only if the titles are alike too
+const TRIMMED_LENGTH = 10 * 60; // seconds: how much a re-upload might cut or add
+const ROUND_LENGTH = 5; // seconds either side of an exact half hour
+const RECENT_DAYS = 90; // how old the original can be when only the titles match
+
+// Radio shows and streams are often exactly 1, 1.5, 2... hours long, so for those a matching
+// length doesn't mean much
+const isRoundLength = (sec) => Math.abs(sec - Math.round(sec / 1800) * 1800) <= ROUND_LENGTH;
+
+// Every full date (with a day) a title could mean. "10.03.26" could be either way round.
+const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
+const fullDates = (title) => {
+  const d = titleDate(title);
+  if (d?.times) return d.times;
+  if (d?.time && /\b20[012]\d-\d\d-\d\d\b/.test(title)) return [d.time];
+  const month = `(${SHORT_MONTHS.join('|')})[a-z]*\\.?`;
+  const t = norm(title);
+  let m = t.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${month}\\s+(20[012]\\d)\\b`));
+  if (m) return [Date.UTC(+m[3], SHORT_MONTHS.indexOf(m[2]), +m[1])];
+  m = t.match(new RegExp(`\\b${month}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20[012]\\d)\\b`));
+  return m ? [Date.UTC(+m[3], SHORT_MONTHS.indexOf(m[1]), +m[2])] : [];
+};
+
+// "Night 1", "WE2", "Part 3"... -> Map of label -> number
+const LABELS = { we: 'weekend', wknd: 'weekend', pt: 'part', episode: 'ep', volume: 'vol' };
+const numberedLabels = (title) => {
+  const out = new Map();
+  const pattern = /\b(night|day|weekend|wknd|we|part|pt|episode|ep|volume|vol)\.?\s*#?(\d{1,3})\b/g;
+  for (const [, label, n] of norm(title).matchAll(pattern)) out.set(LABELS[label] ?? label, +n);
+  return out;
+};
+
+// Do the titles say these are different sets (another year, date, night, weekend or part)?
+const saysDifferentSet = (a, b) => {
+  const ya = titleDate(a)?.year;
+  const yb = titleDate(b)?.year;
+  if (ya && yb && ya !== yb) return true;
+  const da = fullDates(a);
+  const db = fullDates(b);
+  if (da.length && db.length && !da.some((x) => db.some((y) => Math.abs(x - y) <= DAY))) return true;
+  const la = numberedLabels(a);
+  return [...numberedLabels(b)].some(([label, n]) => la.has(label) && la.get(label) !== n);
+};
+
+// DJs go back to the same clubs and festivals ("Cloonee @ Club Space Miami"), so when only
+// the titles match, the original has to be recent, or both titles have to give the same
+// year or date. (saysDifferentSet has already ruled out titles that disagree.)
+const couldBeSameVisit = (v, k) =>
+  new Date(v.publishedAt) - new Date(k.publishedAt) <= RECENT_DAYS * DAY ||
+  (!!titleDate(v.title)?.year && titleDate(v.title).year === titleDate(k.title)?.year) ||
+  (fullDates(v.title).length > 0 && fullDates(k.title).length > 0);
+
+const saysB2B = (title) => /\bb[23]b\b/i.test(title);
+
+// Is `v` a re-upload of the older video `k`, going by length and title?
+//   'exact'    same length to within 2 seconds, so the same recording whatever it's called
+//   'trimmed'  nearly the same title, the length is within 10 minutes, and it could be the
+//              same visit (see couldBeSameVisit)
+//   'possible' could be one: not sure enough to hide it, but not worth an alert
+//   null       no
+// k.trusted: from the DJ's own channel or a festival / label channel. Other videos can be
+// anything (including junk), so they need some of the same words in the title as well.
+export const compareUploads = (v, dj, k) => {
+  if (k.id === v.id || k.publishedAt >= v.publishedAt || k.min < 40) return null;
+  if (!compact(k.title + k.channel).includes(compact(dj))) return null;
+
   const a = words(v.title, dj);
-  const year = titleDate(v.title)?.year;
-  for (const k of known) {
-    if (k.id === v.id || k.publishedAt >= v.publishedAt || k.min < 40) continue;
-    if (!compact(k.title + k.channel).includes(compact(dj))) continue;
-    const ky = titleDate(k.title)?.year;
-    if (year && ky && year !== ky) continue; // same event, different year
-    const b = words(k.title, dj);
-    const shared = [...a].filter((w) => b.has(w)).length;
-    if (shared >= 2 && shared / Math.min(a.size, b.size) >= 0.6) return k;
+  const b = words(k.title, dj);
+  const shared = [...a].filter((w) => b.has(w)).length;
+  const smaller = Math.min(a.size, b.size);
+  const overlap = smaller ? shared / smaller : 0;
+  const different = saysDifferentSet(v.title, k.title);
+  // Sharing a tour or festival name isn't enough ("CTRL ESCAPE TOUR" plays a lot of cities):
+  // at most one of the shorter title's words can be missing from the other title
+  const similar = !different && shared >= 2 && overlap >= 0.6 && smaller - shared <= 1;
+
+  const gap = v.sec && k.sec ? Math.abs(v.sec - k.sec) : Infinity;
+  if (gap <= SAME_LENGTH) {
+    if (isRoundLength(v.sec)) return similar ? 'exact' : null;
+    if (shared >= 1) return 'exact';
+    if (!k.trusted) return null;
+    // nothing in common: a vague title ("FISHER Live Set") is probably hiding a re-upload, but
+    // a title naming its own event is probably just the same length by chance
+    return a.size >= 2 ? 'possible' : 'exact';
   }
+  if (!couldBeSameVisit(v, k)) return null;
+  if (similar && gap <= TRIMMED_LENGTH) {
+    // only one of them is a B2B: maybe two different sets at the same event
+    return saysB2B(v.title) === saysB2B(k.title) ? 'trimmed' : 'possible';
+  }
+  if (!different && gap <= CLOSE_LENGTH && shared >= 1 && overlap >= 0.3) return 'possible';
   return null;
 };
 
-// v: { id, title, channel, publishedAt, min }; dj: name
+const MATCH_RANK = { exact: 3, trimmed: 2, possible: 1 };
+
+// The strongest match among older uploads: { match, of }, or null
+export const findCopy = (v, dj, uploads) => {
+  let best = null;
+  for (const k of uploads) {
+    const match = compareUploads(v, dj, k);
+    if (match && (!best || MATCH_RANK[match] > MATCH_RANK[best.match])) best = { match, of: k };
+  }
+  return best;
+};
+
+// v: { id, title, channel, publishedAt, min, sec }; dj: name (sec: exact length)
 // ctx.kind: 'own' (DJ's channel) | 'source' (festival/label list) | 'other'
 // ctx.subs: subscriber count (null = hidden); ctx.history: the channel's uploads
-// ctx.known: uploads from trusted channels, to spot copies
+// ctx.known: uploads to spot re-uploads, each with `trusted` (see compareUploads)
 export const score = (v, dj, ctx) => {
   const why = [];
   let points = 0;
@@ -123,10 +223,26 @@ export const score = (v, dj, ctx) => {
   if (NOT_A_SET.test(v.title)) add(-5, 'mix/radio show');
   const opener = isOpenerFor(v.title, dj);
   if (opener) add(-6, `someone opening for ${dj}`);
-  const copy = findCopy(v, dj, ctx.known);
-  if (copy) add(-3, `copy of "${copy.title.slice(0, 45)}" (${copy.channel})`);
+
+  // A venue or event channel posting its own set can be beaten to it by a fan, so its videos
+  // are only compared with trusted channels: the fan's version isn't the original
+  const copy = findCopy(v, dj, ownBrand ? ctx.known.filter((k) => k.trusted) : ctx.known);
+  if (copy) {
+    const of = `"${copy.of.title.slice(0, 45)}" (${copy.of.channel})`;
+    const gap = v.sec && copy.of.sec ? Math.abs(v.sec - copy.of.sec) : null;
+    if (copy.match === 'exact') add(-8, `repost, same length (${gap}s apart) as ${of}`);
+    else if (copy.match === 'trimmed') add(-3, `likely repost (${gap}s apart) of ${of}`);
+    else add(0, `possible repost (${gap}s apart) of ${of}`);
+  }
 
   // an alert needs channel evidence, not just a good title
-  const tier = points >= 5 && ownBrand && !old && !copy && !opener ? 'HIGH' : points >= 1 ? 'UNSURE' : 'LOW';
+  const tier =
+    copy?.match === 'exact'
+      ? 'LOW'
+      : points >= 5 && ownBrand && !old && !copy && !opener
+        ? 'HIGH'
+        : points >= 1
+          ? 'UNSURE'
+          : 'LOW';
   return { tier, points, why };
 };

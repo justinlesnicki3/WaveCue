@@ -1,7 +1,7 @@
 // Searches YouTube for recent sets by each DJ (newest-first AND best-match) and scores what
 // passes the usual filters. Only reads from YouTube: no database, no notifications.
 import { isLikelySet, isLiveOrUpcoming, parseISO8601Duration } from '../_shared/setFilters.js';
-import { score } from '../_shared/setScorer.js';
+import { exactSeconds, score } from '../_shared/setScorer.js';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 const MIN_SET_MINUTES = 50;
@@ -31,6 +31,7 @@ async function forEach(items, fn, onError) {
 // scored: Set of "videoId|djName" already scored on an earlier run. Their score is final, so
 //   they're only reported back with which searches found them this time.
 // Returns { results, seenAgain, searches, quotaUnits, errors, searchesOk }
+// pastVideoIds: videos scored on earlier runs, so new ones can be checked against them too
 // plusChannelIds: Set of channel ids whose titles may have a "+"
 export async function findAndScore({
   apiKey,
@@ -38,6 +39,7 @@ export async function findAndScore({
   sourceChannels,
   since,
   scored = new Set(),
+  pastVideoIds = [],
   plusChannelIds = new Set(),
 }) {
   let searches = 0;
@@ -110,6 +112,7 @@ export async function findAndScore({
     channelId: v.snippet?.channelId,
     publishedAt: v.snippet?.publishedAt,
     min: parseISO8601Duration(v.contentDetails?.duration),
+    sec: exactSeconds(v.contentDetails?.duration),
     live: isLiveOrUpcoming(v),
   });
   const loadVideos = async (ids) => {
@@ -197,12 +200,25 @@ export async function findAndScore({
     const ownIds = unknown.map((c) => djByName.get(c.djName).channelId).filter(Boolean);
     await forEach(
       [...new Set([...ownIds, ...sourceIds])],
-      async (id) => known.push(...(await readUploads(id, KNOWN_PAGES))),
+      async (id) => {
+        for (const v of await readUploads(id, KNOWN_PAGES)) known.push({ ...v, trusted: true });
+      },
       (id, e) => {
         knownOk = false;
         fail(`trusted uploads of ${id}`, e);
       }
     );
+
+    // Also compare with everything else these searches found, even videos that are too small
+    // to score, and with videos scored before. That catches fan copies of each other.
+    const haveIds = new Set([...known.map((v) => v.id), ...videos.keys()]);
+    try {
+      const past = await loadVideos([...new Set(pastVideoIds)].filter((id) => !haveIds.has(id)));
+      known.push(...[...videos.values(), ...past].filter((v) => !known.some((k) => k.id === v.id)));
+    } catch (e) {
+      knownOk = false;
+      fail('earlier videos', e);
+    }
   }
 
   // ---------- 5. score ----------

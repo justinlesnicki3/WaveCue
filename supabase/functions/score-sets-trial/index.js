@@ -14,6 +14,7 @@ import { findAndScore } from './finder.js';
 import config from '../_shared/djChannels.json' with { type: 'json' };
 
 const LOOKBACK_DAYS = 7; // only videos posted this recently
+const MAX_PAST_VIDEOS = 500; // newest scored videos to check for re-uploads
 const MAX_DJS = 40; // 2 searches each, 4 runs a day = at most 320 of the 1,000 daily searches
 
 // Festival / label channels and every DJ's official channel (not just followed DJs'):
@@ -85,6 +86,14 @@ Deno.serve(async (req) => {
       if (first.length) trialStart = new Date(first[0].started_at);
     }
 
+    const past = check(
+      await db
+        .from('trial_sets')
+        .select('video_id')
+        .order('found_at', { ascending: false })
+        .limit(MAX_PAST_VIDEOS)
+    );
+
     const out = await findAndScore({
       apiKey: Deno.env.get('YOUTUBE_API_KEY'),
       djs,
@@ -92,6 +101,7 @@ Deno.serve(async (req) => {
       plusChannelIds: PLUS_CHANNEL_IDS,
       since,
       scored: new Set(existing.keys()),
+      pastVideoIds: past.map((r) => r.video_id),
     });
     const ok = out.searches === 0 || out.searchesOk > 0;
 

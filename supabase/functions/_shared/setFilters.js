@@ -180,6 +180,8 @@ const wholeWordPattern = (words) =>
   new RegExp(`(^|[^a-z0-9])(${words.join('|')})(?=$|[^a-z0-9])`, 'i');
 const blockedArtistPattern = wholeWordPattern(blockedArtists);
 const blockedWordPattern = wholeWordPattern(blockedWholeWords);
+// '4k' is fine on listed / official channels ("Live at Lost Paradise 2024 [Full Set 4K]")
+const blockedWordPatternTrusted = wholeWordPattern(blockedWholeWords.filter((w) => w !== '4k'));
 
 // Emoji anywhere in the title (mostly fan / AI "style" compilations): pictographs,
 // faces, flags, symbols & dingbats, and the emoji presentation selector (e.g. ☀️)
@@ -247,6 +249,8 @@ const setWholeWords = [
   'ade',
   'raw cuts',
   'selected sessions',
+  'glitch festival',
+  'glitch melbourne',
 ];
 const setWholeWordPattern = new RegExp(
   `(^|[^a-z0-9\u00c0-\u024f])(${setWholeWords
@@ -257,7 +261,7 @@ const setWholeWordPattern = new RegExp(
 
 // officialChannel: posted on the DJ's own channel, so the name checks are skipped
 // allowPlus: posted on a festival / label channel or any DJ's official channel (checked by
-//   channel id), so a "+" in the title is fine
+//   channel id), so a "+" or "4K" in the title is fine
 // commonName: the DJ's name must stand alone in the title (see standaloneNamePattern)
 // "VEE | Opening for GUDFELLA", "Point.Reyes ... | Opening for Kettama", "Live set for Matroda":
 // a set by someone else, where the DJ is only who they opened for
@@ -286,7 +290,8 @@ export const isLikelySet = (
     setKeywords.some((k) => lowerTitle.includes(k)) || setWholeWordPattern.test(title || '');
   const hasPlus = !allowPlus && plusSigns.some((p) => lowerTitle.includes(p));
   const hasBlacklisted =
-    blacklist.some(b => lowerTitle.includes(b)) || blockedWordPattern.test(title || '');
+    blacklist.some(b => lowerTitle.includes(b)) ||
+    (allowPlus ? blockedWordPatternTrusted : blockedWordPattern).test(title || '');
   const hasBlockedArtist = blockedArtistPattern.test(title || '');
   const hasEmoji = emojiPattern.test(title || '');
   const hasArtistList = listsTooManyArtists(title, djName);

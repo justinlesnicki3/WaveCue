@@ -27,6 +27,9 @@ export const SET_SOURCE_CHANNELS = [
   { name: 'Circoloco', channelId: 'UCanV1p6ynx_FzdsraKLousQ' },
   { name: 'RAW CUTS', channelId: 'UCwatAPhCuO0UwCZUaqEzzRQ' },
   { name: 'Selected.', channelId: 'UCFZ75Bg73NJnJgmeUX9l62g' },
+  { name: 'Finely Tuned', channelId: 'UCnzBLt3tFuSZGQC_EtTW5Ng' },
+  { name: 'Steel City Dance Discs', channelId: 'UCunqkXbb6LI-48lBMluhYXg' },
+  { name: 'Glitch Festival', channelId: 'UC2iZqhdSdE3RdDgxgHJXcTA' },
   // labels & clubs
   { name: 'Defected', channelId: 'UCnOxaDXBiBXg9Nn9hKWu6aw' },
   { name: 'Dirtybird', channelId: 'UCD7UAd18FFkcJ22wxNNwq7A' },

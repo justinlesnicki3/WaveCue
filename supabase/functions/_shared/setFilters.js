@@ -171,7 +171,12 @@ const blockedWholeWords = ['style', 'styles', '4k', 'ufo'];
 
 // Channels whose uploads are never real DJ sets. Matched on the channel name, any
 // capitalization, with "&" treated as "and".
-const blockedChannels = ['youtube movies and tv shows'];
+const blockedChannels = [
+  'youtube movies and tv shows',
+  // posts his own sets with the headliner's name in the title ("Joris Voorn at Hï Ibiza
+  // Fisher 2023" was his set before FISHER, and showed up on FISHER's page)
+  'joris voorn',
+];
 const normalizeChannel = (name) =>
   (name || '').toLowerCase().replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();
 const isBlockedChannel = (channelTitle) =>

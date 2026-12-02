@@ -176,6 +176,9 @@ const blockedChannels = [
   // posts his own sets with the headliner's name in the title ("Joris Voorn at Hï Ibiza
   // Fisher 2023" was his set before FISHER, and showed up on FISHER's page)
   'joris voorn',
+  // re-uploads BBC Radio 1 Essential Mixes (97 of its 400 newest uploads), so a 2013 Disclosure
+  // mix showed up on Disclosure's page
+  'driving music',
 ];
 const normalizeChannel = (name) =>
   (name || '').toLowerCase().replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();

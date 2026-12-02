@@ -23,6 +23,16 @@ const isOpenerFor = (title, dj) => {
   return new RegExp(`(?:${OPENER.source})$`, 'i').test(before);
 };
 
+// Two or more hashtags ("#aliens #uap"): almost never how a set is titled
+const HASHTAGS = /#[a-z\u00c0-\u024f]/gi;
+const MIN_HASHTAGS = 2;
+
+// How old the date in a title can be before it counts as an old set. Event and venue
+// channels often post their own recordings months after the show (Circoloco posted
+// August's sets in November), so they get longer than everyone else.
+const OLD_AFTER_DAYS = 60;
+const OLD_AFTER_DAYS_EVENT_CHANNEL = 183;
+
 const MONTHS = 'january february march april may june july august september october november december'.split(' ');
 const DAY = 864e5;
 // the date / year written in the title, as { time?, year }
@@ -208,18 +218,21 @@ export const score = (v, dj, ctx) => {
 
   const posted = new Date(v.publishedAt).getTime();
   const date = titleDate(v.title);
+  const oldAfter = (ownBrand ? OLD_AFTER_DAYS_EVENT_CHANNEL : OLD_AFTER_DAYS) * DAY;
   let old = false;
   if (date) {
     const times = date.times ?? (date.time ? [date.time] : []);
     if (times.length) {
       const gap = Math.min(...times.map((t) => Math.abs(posted - t)));
-      if (gap <= 60 * DAY) add(1, 'recent date');
+      if (gap <= oldAfter) add(1, ownBrand && gap > OLD_AFTER_DAYS * DAY ? "event channel's own recording" : 'recent date');
       else old = true;
-    } else if (posted - Date.UTC(date.year, 11, 31) > 60 * DAY) {
+    } else if (posted - Date.UTC(date.year, 11, 31) > oldAfter) {
       old = true; // only a year in the title: give December sets posted in January some room
     }
   }
   if (old) add(-4, 'old set');
+  const hashtags = (v.title.match(HASHTAGS) ?? []).length;
+  if (hashtags >= MIN_HASHTAGS) add(-3, `${hashtags} hashtags`);
   if (NOT_A_SET.test(v.title)) add(-5, 'mix/radio show');
   const opener = isOpenerFor(v.title, dj);
   if (opener) add(-6, `someone opening for ${dj}`);

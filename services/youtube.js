@@ -10,6 +10,7 @@ import {
   nameInTitlePattern,
   parseISO8601Duration,
 } from '../supabase/functions/_shared/setFilters';
+import { organiserHistory, isOrganiser } from '../supabase/functions/_shared/setScorer';
 
 const API_KEY = YOUTUBE_API_KEY;
 const SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search';
@@ -23,6 +24,15 @@ const findDJ = (name) => DJ_BY_NAME.get((name || '').trim().toLowerCase());
 
 // Festival / label channels and every DJ's official channel: a "+" in a title is fine there
 const PLUS_CHANNEL_IDS = new Set([
+  ...SET_SOURCE_CHANNELS.map((c) => c.channelId),
+  ...DJ_DATABASE.map((dj) => dj.youtubeChannelId).filter(Boolean),
+]);
+
+// Past sets only show sets from channels we can trust (no fan uploads): the DJ's own channel,
+// any DJ's official channel, the festival / label channels, venue / event channels (see
+// isOrganiser), or channels at least this big (BBC Radio 1, Resident Advisor, The Lot Radio...)
+const TRUSTED_CHANNEL_SUBSCRIBERS = 25000;
+const LISTED_CHANNEL_IDS = new Set([
   ...SET_SOURCE_CHANNELS.map((c) => c.channelId),
   ...DJ_DATABASE.map((dj) => dj.youtubeChannelId).filter(Boolean),
 ]);
@@ -48,6 +58,7 @@ export const searchDJSets = async (djName, options = {}) => {
     excludeTerms = [],
     searchText,
     throwOnError = false,
+    trustedChannelsOnly = false,
   } = options;
   // What to type into YouTube search: usually just the DJ's name, but DJs with a common
   // word for a name (e.g. "Clouds") get a more specific phrase (djData `youtubeQuery`).
@@ -89,7 +100,7 @@ export const searchDJSets = async (djName, options = {}) => {
     }
 
     const videoIds = [...new Set(searchResults.map((i) => i?.id?.videoId).filter(Boolean))];
-    return await videosToSets(videoIds, djName, { signal });
+    return await videosToSets(videoIds, djName, { signal, trustedChannelsOnly });
   } catch (error) {
     if (axios.isCancel(error)) {
       console.warn('!!! YouTube API request was aborted');
@@ -243,7 +254,12 @@ const recentUploads = async (channelId, after, signal) => {
 // Looks up video details and keeps only the ones that look like real DJ sets.
 // officialChannel: the videos come from the DJ's own channel, so skip the "is the DJ's
 // name in the title" and small-channel checks (every other filter still applies).
-const videosToSets = async (videoIds, djName, { signal, officialChannel = false } = {}) => {
+// trustedChannelsOnly: drop sets from channels that aren't trusted (see LISTED_CHANNEL_IDS)
+const videosToSets = async (
+  videoIds,
+  djName,
+  { signal, officialChannel = false, trustedChannelsOnly = false } = {}
+) => {
   if (!videoIds.length) return [];
 
   const details = [];
@@ -309,6 +325,45 @@ const videosToSets = async (videoIds, djName, { signal, officialChannel = false 
     });
   }
 
+  if (trustedChannelsOnly) {
+    const subscribers = await fetchSubscriberCounts(
+      fromRealChannels.map((v) => v.snippet?.channelId),
+      signal
+    );
+    const unsure = [
+      ...new Set(
+        fromRealChannels
+          .map((v) => v.snippet?.channelId)
+          .filter(
+            (id) =>
+              id &&
+              !LISTED_CHANNEL_IDS.has(id) &&
+              !((subscribers.get(id) ?? 0) >= TRUSTED_CHANNEL_SUBSCRIBERS)
+          )
+      ),
+    ];
+    // smaller channels count if their uploads show they're a venue / event channel
+    const eventChannels = new Set();
+    await Promise.all(
+      unsure.map(async (id) => {
+        try {
+          const video = fromRealChannels.find((v) => v.snippet?.channelId === id);
+          const history = await channelUploads(id, signal);
+          const found = organiserHistory(video.snippet.channelTitle, history, '9999');
+          if (isOrganiser(found)) eventChannels.add(id);
+        } catch {
+          // can't tell, so leave it out
+        }
+      })
+    );
+    fromRealChannels = fromRealChannels.filter((video) => {
+      const id = video.snippet?.channelId;
+      const keep = !unsure.includes(id) || eventChannels.has(id);
+      if (!keep) console.log('!! Skipped (not an official channel):', video.snippet?.title, '-', video.snippet?.channelTitle);
+      return keep;
+    });
+  }
+
   return fromRealChannels.map(video => ({
     id: video.id,
     videoId: video.id,
@@ -325,6 +380,49 @@ const videosToSets = async (videoIds, djName, { signal, officialChannel = false 
 
 /* ----------------------- helpers ----------------------- */
 
+
+// A channel's 100 newest uploads as { title, publishedAt, min }, to tell venue / event
+// channels from fans (about 4 quota units)
+const channelUploads = async (channelId, signal) => {
+  const ids = [];
+  let pageToken;
+  for (let page = 0; page < 2; page++) {
+    const { data } = await axios.get(PLAYLIST_ITEMS_URL, {
+      signal,
+      params: {
+        part: 'contentDetails',
+        playlistId: 'UU' + channelId.slice(2),
+        maxResults: 50,
+        pageToken,
+        key: API_KEY,
+        fields: 'items(contentDetails/videoId),nextPageToken',
+      },
+    });
+    ids.push(...(data.items || []).map((x) => x.contentDetails?.videoId).filter(Boolean));
+    pageToken = data.nextPageToken;
+    if (!pageToken) break;
+  }
+  const uploads = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const { data } = await axios.get(VIDEO_DETAILS_URL, {
+      signal,
+      params: {
+        part: 'contentDetails,snippet',
+        id: ids.slice(i, i + 50).join(','),
+        key: API_KEY,
+        fields: 'items(contentDetails/duration,snippet(title,publishedAt))',
+      },
+    });
+    for (const v of data.items || []) {
+      uploads.push({
+        title: v.snippet?.title ?? '',
+        publishedAt: v.snippet?.publishedAt ?? '',
+        min: parseISO8601Duration(v.contentDetails?.duration),
+      });
+    }
+  }
+  return uploads;
+};
 
 // Map of channelId -> subscriber count. Channels that hide their count are left out.
 const fetchSubscriberCounts = async (channelIds, signal) => {

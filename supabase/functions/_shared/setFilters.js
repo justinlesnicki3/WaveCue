@@ -259,6 +259,20 @@ const setWholeWordPattern = new RegExp(
 // allowPlus: posted on a festival / label channel or any DJ's official channel (checked by
 //   channel id), so a "+" in the title is fine
 // commonName: the DJ's name must stand alone in the title (see standaloneNamePattern)
+// "VEE | Opening for GUDFELLA", "Point.Reyes ... | Opening for Kettama", "Live set for Matroda":
+// a set by someone else, where the DJ is only who they opened for
+const OPENER_BEFORE_NAME =
+  /(?:\b(?:opening|opener|support|supporting|direct support|warm[\s-]?up)\s+(?:act\s+|set\s+)?(?:for\s+)?|\b(?:live\s+)?set\s+for\s+)$/i;
+export const isOpenerFor = (title, djName) => {
+  const name = (djName || '').trim().toLowerCase();
+  if (!name) return false;
+  const lower = (title || '').toLowerCase();
+  for (let i = lower.indexOf(name); i >= 0; i = lower.indexOf(name, i + 1)) {
+    if (OPENER_BEFORE_NAME.test(lower.slice(Math.max(0, i - 40), i))) return true;
+  }
+  return false;
+};
+
 export const isLikelySet = (
   title,
   channelTitle,
@@ -277,6 +291,7 @@ export const isLikelySet = (
   const hasEmoji = emojiPattern.test(title || '');
   const hasArtistList = listsTooManyArtists(title, djName);
   const fromBlockedChannel = isBlockedChannel(channelTitle);
+  const opener = isOpenerFor(title, djName);
 
   if (fromBlockedChannel) console.log('!! Skipped (blocked channel):', channelTitle, '-', title);
   else if (!hasDJName) console.log('!! Skipped (no DJ name):', title);
@@ -286,6 +301,7 @@ export const isLikelySet = (
   else if (hasBlockedArtist) console.log('!! Skipped (blocked artist):', title);
   else if (hasEmoji) console.log('!! Skipped (emoji in title):', title);
   else if (hasArtistList) console.log('!! Skipped (lists 3+ artists):', title);
+  else if (opener) console.log('!! Skipped (opening set for the DJ):', title);
 
   return (
     !fromBlockedChannel &&
@@ -295,6 +311,7 @@ export const isLikelySet = (
     !hasPlus &&
     !hasBlockedArtist &&
     !hasEmoji &&
-    !hasArtistList
+    !hasArtistList &&
+    !opener
   );
 };

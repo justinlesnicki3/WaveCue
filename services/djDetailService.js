@@ -13,8 +13,12 @@ export async function fetchAndSortDjSets(djName) {
   const dj = DJ_DATABASE.find((d) => normalizeDjName(d.name) === normalizeDjName(q));
   const base = dj?.youtubeQuery && dj.youtubeQuery !== dj.name ? dj.youtubeQuery : q;
   // "<name> set", long videos only: a plain name search fills its 50 results with songs and
-  // Shorts. Tested on 5 DJs: 98 past sets instead of 50, same number of searches.
-  const freshSets = await searchDJSets(q, { searchText: `${base} set`, videoDuration: 'long' });
+  // Shorts. Only sets from channels we trust: the user doesn't want fan uploads here.
+  const freshSets = await searchDJSets(q, {
+    searchText: `${base} set`,
+    videoDuration: 'long',
+    trustedChannelsOnly: true,
+  });
   return [...freshSets].sort((a, b) => new Date(b.publishDate) - new Date(a.publishDate));
 }
 

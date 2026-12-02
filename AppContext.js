@@ -575,6 +575,9 @@ export const AppProvider = ({ children }) => {
             // AI "style" mixes and mashups flood some DJs' names; leaving them out lets
             // the search reach further back
             excludeTerms: ['style', 'styles', 'mashup'],
+            // no fan uploads: only sets from the DJ's own channel, listed festival / label
+            // channels, venue / event channels, or 25k+ subscriber channels (same as past sets)
+            trustedChannelsOnly: true,
             throwOnError: true,
           }),
           channelId

@@ -37,7 +37,7 @@ const EVENTS = [
   'burning man', 'fabric', 'printworks', 'drumsheds', 'warehouse project', 'glastonbury',
   'parklife', 'outside lands', 'portola', 'crssd', 'hard summer', 'electric zoo',
   'bonnaroo', 'awakenings', 'time warp', 'untold', 'red rocks', 'brooklyn mirage',
-  'h[i\\u00ef] ibiza', 'pacha', 'amnesia', 'dc-?10',
+  'h[i\\u00ef] ibiza', 'pacha', 'amnesia', 'dc-?10', 'raw cuts', 'selected sessions', 'selected',
 ];
 
 const standaloneNamePattern = (name) => {
@@ -93,7 +93,6 @@ const blacklist = [
   'behind the scenes',
   'preview',
   'fan made',
-  'ufo',
   'what',
   'overwatch',
   'treatment',
@@ -167,7 +166,8 @@ const listsTooManyArtists = (title, djName) => {
 // happen to contain them (e.g. "style" must not block the artist Max Styler).
 const blockedArtists = ['guu'];
 // '4k': fan recordings re-uploaded "in 4K" (whole word, so "24K" / "14k gold" aren't hit)
-const blockedWholeWords = ['style', 'styles', '4k'];
+// 'ufo': only as a word, since it's inside names like "Dufour"
+const blockedWholeWords = ['style', 'styles', '4k', 'ufo'];
 
 // Channels whose uploads are never real DJ sets. Matched on the channel name, any
 // capitalization, with "&" treated as "and".
@@ -245,6 +245,8 @@ const setWholeWords = [
   'dj mag',
   'amsterdam dance event',
   'ade',
+  'raw cuts',
+  'selected sessions',
 ];
 const setWholeWordPattern = new RegExp(
   `(^|[^a-z0-9\u00c0-\u024f])(${setWholeWords

@@ -25,6 +25,8 @@ export const SET_SOURCE_CHANNELS = [
   { name: 'Beatport', channelId: 'UCyEMqKQPGdj8wKVKt2-agbQ' },
   { name: 'Kindred', channelId: 'UC6KTrrG5GQQZqj5ItnUG6FQ' },
   { name: 'Circoloco', channelId: 'UCanV1p6ynx_FzdsraKLousQ' },
+  { name: 'RAW CUTS', channelId: 'UCwatAPhCuO0UwCZUaqEzzRQ' },
+  { name: 'Selected.', channelId: 'UCFZ75Bg73NJnJgmeUX9l62g' },
   // labels & clubs
   { name: 'Defected', channelId: 'UCnOxaDXBiBXg9Nn9hKWu6aw' },
   { name: 'Dirtybird', channelId: 'UCD7UAd18FFkcJ22wxNNwq7A' },

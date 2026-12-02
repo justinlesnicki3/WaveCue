@@ -24,6 +24,7 @@ export const SET_SOURCE_CHANNELS = [
   { name: 'DJ Mag', channelId: 'UCJEKlziKdxoos1qbptjGgLg' },
   { name: 'Beatport', channelId: 'UCyEMqKQPGdj8wKVKt2-agbQ' },
   { name: 'Kindred', channelId: 'UC6KTrrG5GQQZqj5ItnUG6FQ' },
+  { name: 'Circoloco', channelId: 'UCanV1p6ynx_FzdsraKLousQ' },
   // labels & clubs
   { name: 'Defected', channelId: 'UCnOxaDXBiBXg9Nn9hKWu6aw' },
   { name: 'Dirtybird', channelId: 'UCD7UAd18FFkcJ22wxNNwq7A' },

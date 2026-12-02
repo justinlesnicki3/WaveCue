@@ -220,8 +220,38 @@ const setKeywords = [
   'ushuaïa',
   'paralelo',
   'sunwaves',
-  'at',
 ];
+
+// Set words that only count as whole words. "at" used to count inside any word, so junk like
+// "extr-at-errestrial" passed, while real HÖR sets only passed when the artist's name happened
+// to contain it ("K-at-aya | HÖR"). Festival / label names are here so their usual titles
+// ("Artist | HÖR - November 28 / 2026") pass on their own.
+const setWholeWords = [
+  'at',
+  'hör',
+  'hor berlin',
+  'elrow',
+  'circoloco',
+  'dc-10',
+  'dc10',
+  'defected',
+  'dirtybird',
+  'ministry of sound',
+  'creamfields',
+  'lollapalooza',
+  'breakaway',
+  'movement',
+  'beatport',
+  'dj mag',
+  'amsterdam dance event',
+  'ade',
+];
+const setWholeWordPattern = new RegExp(
+  `(^|[^a-z0-9\u00c0-\u024f])(${setWholeWords
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&'))
+    .join('|')})(?=$|[^a-z0-9\u00c0-\u024f])`,
+  'i'
+);
 
 // officialChannel: posted on the DJ's own channel, so the name checks are skipped
 // allowPlus: posted on a festival / label channel or any DJ's official channel (checked by
@@ -236,7 +266,8 @@ export const isLikelySet = (
   const lowerTitle = (title || '').toLowerCase();
 
   const hasDJName = officialChannel || mentionsDJ(title, channelTitle, djName, commonName);
-  const hasSetKeyword = setKeywords.some(k => lowerTitle.includes(k));
+  const hasSetKeyword =
+    setKeywords.some((k) => lowerTitle.includes(k)) || setWholeWordPattern.test(title || '');
   const hasPlus = !allowPlus && plusSigns.some((p) => lowerTitle.includes(p));
   const hasBlacklisted =
     blacklist.some(b => lowerTitle.includes(b)) || blockedWordPattern.test(title || '');

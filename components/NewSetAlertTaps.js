@@ -7,9 +7,9 @@ import { useAppContext } from '../AppContext';
 import { listenForAlertTaps } from '../services/notificationService';
 
 export default function NewSetAlertTaps() {
-  const { trackedDJs, refreshTrackedDJs } = useAppContext();
-  const latest = useRef({ trackedDJs, refreshTrackedDJs });
-  latest.current = { trackedDJs, refreshTrackedDJs };
+  const { trackedDJs, refreshNewSets } = useAppContext();
+  const latest = useRef({ trackedDJs, refreshNewSets });
+  latest.current = { trackedDJs, refreshNewSets };
 
   useEffect(() => {
     let cancelled = false;
@@ -23,7 +23,7 @@ export default function NewSetAlertTaps() {
         return;
       }
       navigationRef.navigate('Home', { screen: 'New Sets' });
-      const { trackedDJs: djs, refreshTrackedDJs: refresh } = latest.current;
+      const { trackedDJs: djs, refreshNewSets: refresh } = latest.current;
       if (djs?.length) refresh(djs).catch(() => {});
     };
 

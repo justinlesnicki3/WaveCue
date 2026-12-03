@@ -5,6 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './lib/supabase';
 import { searchDJSets, fetchChannelSets, fetchSourceChannelSets } from './services/youtube';
 import { DJ_DATABASE } from './djData';
@@ -16,6 +18,24 @@ export const AppContext = createContext();
 
 // How far back the New Sets screen looks
 const NEW_SET_WINDOW_DAYS = 45;
+// New Sets is saved on the phone so it shows straight away when the app opens; the app checks
+// YouTube again in the background when the saved list is older than this (or on pull-down)
+const NEW_SETS_STALE_MS = 15 * 60 * 1000;
+const newSetsCacheKey = (userId) => `wavecue.newSets.${userId}`;
+
+// The New Sets window's start, as a Date
+function newSetsCutoff() {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - NEW_SET_WINDOW_DAYS);
+  return cutoff;
+}
+
+// Keep only sets that are still recent and by DJs that are still followed
+function keepCurrentSets(sets, djList) {
+  const names = new Set(djList.map((d) => normalizeName(d.name)));
+  const cutoff = newSetsCutoff();
+  return sets.filter((s) => names.has(normalizeName(s.djName)) && new Date(s.publishDate) >= cutoff);
+}
 
 function normalizeName(name) {
   return (name || '').trim().toLowerCase();
@@ -166,7 +186,12 @@ export const AppProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
 
   const [loading, setLoading] = useState(true);
-  const didInitialYouTubeRefresh = useRef(false);
+  const [userId, setUserId] = useState(null);
+  // true while New Sets is being looked up and there's nothing to show yet
+  const [newSetsLoading, setNewSetsLoading] = useState(false);
+  const lastRefreshAt = useRef(0); // when New Sets was last checked against YouTube
+  const refreshInFlight = useRef(null); // the full refresh that's running, if any
+  const shownForRef = useRef({ userId: null, names: [] }); // whose DJs New Sets shows
 
   // ---------- Supabase load on mount + auth changes ----------
   useEffect(() => {
@@ -176,8 +201,9 @@ export const AppProvider = ({ children }) => {
       setLoading(true);
       try {
         const userId = await getUserId();
+        if (!mounted) return;
+        setUserId(userId);
         if (!userId) {
-          if (!mounted) return;
           setTrackedDJs([]);
           setSavedSets([]);
           setPlaylists([]);
@@ -186,8 +212,24 @@ export const AppProvider = ({ children }) => {
           return;
         }
 
-        const data = await loadUserData();
+        const [data, cached] = await Promise.all([
+          loadUserData(),
+          AsyncStorage.getItem(newSetsCacheKey(userId)).catch(() => null),
+        ]);
         if (!mounted) return;
+
+        // show the New Sets saved last time straight away (the refresh below brings it up
+        // to date), so opening the app never shows an empty list first
+        if (shownForRef.current.userId !== userId) {
+          // a different account than the one shown (or the app just opened): never show
+          // another account's sets, even for a moment
+          let saved = null;
+          try {
+            saved = cached ? JSON.parse(cached) : null;
+          } catch {}
+          setNewSets(saved?.sets ? keepCurrentSets(saved.sets, data.trackedDJs) : []);
+          lastRefreshAt.current = saved?.savedAt ?? 0;
+        }
 
         // keep this phone's new-set alerts pointed at this account (no prompt here; the
         // app asks the first time someone subscribes to a DJ, or from Settings)
@@ -529,15 +571,16 @@ export const AppProvider = ({ children }) => {
 
   // ---------- YouTube refresh ----------
   // New Sets = every set published in the last NEW_SET_WINDOW_DAYS by a subscribed DJ.
-  // Each refresh rebuilds the list, so sets drop off once they age past the window.
-  const refreshTrackedDJs = async (djList) => {
+  // A full refresh rebuilds the list, so sets drop off once they age past the window.
+  // { merge: true } only looks up the DJs given and adds their sets to the list (used when
+  // someone subscribes to a DJ, so it costs 2 searches instead of 2 per followed DJ).
+  const refreshTrackedDJs = async (djList, { merge = false } = {}) => {
     if (!Array.isArray(djList) || djList.length === 0) {
-      setNewSets([]);
+      if (!merge) setNewSets([]);
       return;
     }
 
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - NEW_SET_WINDOW_DAYS);
+    const cutoff = newSetsCutoff();
 
     const publishedAfter = cutoff.toISOString();
     const found = new Map();
@@ -611,16 +654,78 @@ export const AppProvider = ({ children }) => {
     }
 
     // if every request failed (e.g. offline), keep showing the previous list
-    if (anySucceeded) setNewSets(Array.from(found.values()));
+    if (!anySucceeded) return;
+    if (merge) {
+      setNewSets((prev) => {
+        const byId = new Map(prev.map((s) => [s.id, s]));
+        for (const s of found.values()) byId.set(s.id, s);
+        return Array.from(byId.values());
+      });
+    } else {
+      setNewSets(Array.from(found.values()));
+      lastRefreshAt.current = Date.now();
+    }
   };
 
+  // A full refresh of New Sets, at most one at a time (pull-down, opening the app, coming back
+  // to it after a while). Shows "Checking for new sets…" while the list is still empty.
+  const refreshNewSets = async (djList = trackedDJs) => {
+    if (refreshInFlight.current) return refreshInFlight.current;
+    setNewSetsLoading(true);
+    refreshInFlight.current = refreshTrackedDJs(djList)
+      .catch(() => {})
+      .finally(() => {
+        refreshInFlight.current = null;
+        setNewSetsLoading(false);
+      });
+    return refreshInFlight.current;
+  };
+  const refreshNewSetsRef = useRef(refreshNewSets);
+  refreshNewSetsRef.current = refreshNewSets;
+
+  // Keep New Sets in step with the followed DJs, once the account has loaded:
+  //  - signed in (or the app just opened): refresh, unless the saved list is under 15 min old
+  //  - subscribed to a DJ: look up just that DJ and add their sets
+  //  - unsubscribed: drop that DJ's sets
   useEffect(() => {
     if (loading) return;
-    if (didInitialYouTubeRefresh.current) return;
-    didInitialYouTubeRefresh.current = true;
+    const names = trackedDJs.map((d) => normalizeName(d.name)).filter(Boolean);
+    const shown = shownForRef.current;
+    shownForRef.current = { userId, names };
 
-    refreshTrackedDJs(trackedDJs).catch(() => {});
-  }, [loading, trackedDJs]);
+    if (!userId) return;
+    if (shown.userId !== userId) {
+      if (!names.length) {
+        setNewSets([]);
+        return;
+      }
+      if (Date.now() - lastRefreshAt.current > NEW_SETS_STALE_MS) refreshNewSetsRef.current(trackedDJs);
+      return;
+    }
+
+    const removed = shown.names.filter((n) => !names.includes(n));
+    const added = trackedDJs.filter((d) => !shown.names.includes(normalizeName(d.name)));
+    if (removed.length) setNewSets((prev) => keepCurrentSets(prev, trackedDJs));
+    if (added.length) refreshTrackedDJs(added, { merge: true }).catch(() => {});
+  }, [loading, userId, trackedDJs]);
+
+  // Coming back to the app after a while: check for new sets again
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !userId || !trackedDJs.length) return;
+      if (Date.now() - lastRefreshAt.current > NEW_SETS_STALE_MS) refreshNewSetsRef.current(trackedDJs);
+    });
+    return () => sub.remove();
+  }, [userId, trackedDJs]);
+
+  // Save New Sets on the phone for next time (per account)
+  useEffect(() => {
+    if (!userId || loading) return;
+    AsyncStorage.setItem(
+      newSetsCacheKey(userId),
+      JSON.stringify({ savedAt: lastRefreshAt.current, sets: newSets })
+    ).catch(() => {});
+  }, [newSets, userId, loading]);
 
   const clearAllData = async () => {
     const userId = await getUserId();
@@ -655,7 +760,9 @@ export const AppProvider = ({ children }) => {
         addLeak,
 
         refreshTrackedDJs,
+        refreshNewSets,
         newSets,
+        newSetsLoading,
         loading,
 
         savedSets,

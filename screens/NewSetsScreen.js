@@ -1,7 +1,15 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { View, Text, FlatList, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  Image,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
 import { useAppContext } from '../AppContext';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
 import ProfileButton from '../components/ProfileButton';
@@ -18,8 +26,17 @@ import {
 
 function NewSetsScreen() {
   const styles = useThemedStyles(makeStyles);
-  const { newSets, trackedDJs, refreshTrackedDJs, savedSets, addSavedSet, removeSavedSet } =
-    useAppContext();
+  const {
+    newSets,
+    newSetsLoading,
+    loading,
+    trackedDJs,
+    refreshNewSets,
+    savedSets,
+    addSavedSet,
+    removeSavedSet,
+  } = useAppContext();
+  const { colors } = useTheme();
 
   const [refreshing, setRefreshing] = useState(false);
   const bottomSpace = useTabBarSpace();
@@ -29,11 +46,11 @@ function NewSetsScreen() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshNewSetsFlow({ trackedDJs, refreshTrackedDJs });
+      await refreshNewSetsFlow({ trackedDJs, refreshTrackedDJs: refreshNewSets });
     } finally {
       setRefreshing(false);
     }
-  }, [trackedDJs, refreshTrackedDJs]);
+  }, [trackedDJs, refreshNewSets]);
 
   const renderSet = ({ item }) => {
     const saved = isSetSaved(savedSets, item);
@@ -103,7 +120,18 @@ function NewSetsScreen() {
         renderItem={renderSet}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Text style={styles.empty}>No new sets yet</Text>
+            {loading || newSetsLoading ? (
+              <>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={[styles.empty, styles.checking]}>Checking for new sets…</Text>
+              </>
+            ) : (
+              <Text style={styles.empty}>
+                {trackedDJs.length
+                  ? 'No new sets in the last 45 days'
+                  : 'Follow DJs to see their new sets here'}
+              </Text>
+            )}
           </View>
         }
         refreshing={refreshing}
@@ -176,6 +204,7 @@ const makeStyles = (c) => ({
 
   emptyWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   empty: { color: c.textMuted },
+  checking: { marginTop: 10 },
 });
 
 export default NewSetsScreen;

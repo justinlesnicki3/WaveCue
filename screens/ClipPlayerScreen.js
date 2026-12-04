@@ -139,7 +139,7 @@ function formatTime(value) {
 
 // The top of the screen for one clip: DJ photo fading into the dark background, with the
 // clip's title, set and times over it
-// onEditTimes: shows an Edit button next to the times (only on the clip that's showing)
+// onEditTimes: shows an Adjust Time button next to the times (only on the clip that's showing)
 function ClipHero({ clip, index, total, topInset, onEditTimes }) {
   const thumbnailUri = `https://img.youtube.com/vi/${clip.videoId}/hqdefault.jpg`;
   const dj = findDjForSetTitle(clip.djSetTitle);
@@ -182,10 +182,10 @@ function ClipHero({ clip, index, total, topInset, onEditTimes }) {
               onPress={onEditTimes}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Edit clip times"
+              accessibilityLabel="Adjust time"
             >
-              <Ionicons name="pencil" size={13} color="#fff" />
-              <Text style={styles.editTimesText}>Edit</Text>
+              <Ionicons name="time-outline" size={14} color="#fff" />
+              <Text style={styles.editTimesText}>Adjust Time</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -371,6 +371,15 @@ export default function ClipPlayerScreen() {
     }).start();
   }, [editShift, pb.slotShift]);
 
+  // Opened from a clip's "Adjust Time" menu item: bring the panel up once the screen has
+  // slid in (handleEditTimes is set further down, on every render)
+  const editTimesRef = useRef(null);
+  useEffect(() => {
+    if (!params.adjustTime) return undefined;
+    const timer = setTimeout(() => editTimesRef.current?.(), 450);
+    return () => clearTimeout(timer);
+  }, []);
+
   // the phone's Back button closes the edit panel (without saving)
   useEffect(() => {
     if (!editing) return undefined;
@@ -508,7 +517,7 @@ export default function ClipPlayerScreen() {
     });
   };
 
-  // Edit: slides the video up and the start / end wheels up under it. The clip keeps
+  // Adjust Time: slides the video up and the start / end wheels up under it. The clip keeps
   // playing (starting it if needed) and loops, so changes can be heard as they're made.
   const handleEditTimes = () => {
     if (editingRef.current) return;
@@ -528,6 +537,8 @@ export default function ClipPlayerScreen() {
     else if (inApp && ended) pb.replay();
     animateEdit(1);
   };
+
+  editTimesRef.current = currentClip.id ? handleEditTimes : null;
 
   const draft = pb.editDraft;
   const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end || 0);

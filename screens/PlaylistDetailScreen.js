@@ -206,6 +206,22 @@ export default function PlaylistDetailScreen() {
       onPress: () => setAddingClip(clip),
     },
     {
+      key: 'adjust',
+      icon: 'time-outline',
+      label: 'Adjust Time',
+      // opens the clip with its Adjust Time panel up, playing so changes can be heard
+      onPress: () => {
+        const clips = playlist?.clips || [];
+        const idx = clips.findIndex((c) => c.id === clip.id);
+        navigation.navigate('ClipPlayer', {
+          clips,
+          startIndex: Math.max(idx, 0),
+          playlistName,
+          adjustTime: true,
+        });
+      },
+    },
+    {
       key: 'next',
       icon: 'play-skip-forward-outline',
       label: 'Play Next',

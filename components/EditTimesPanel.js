@@ -1,5 +1,5 @@
 // components/EditTimesPanel.js
-// The clip player's "Edit" panel: start and end wheels side by side, used while the clip
+// The clip player's "Adjust Time" panel: start and end wheels side by side, used while the clip
 // keeps playing. The clip screen slides it up under the video (never over it: YouTube
 // doesn't allow covering its player). Changes are heard right away; Save keeps them.
 import React from 'react';
@@ -30,7 +30,7 @@ export default function EditTimesPanel({
     <View style={styles.panel}>
       <View style={styles.handle} />
       <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>Edit clip times</Text>
+        <Text style={styles.headerTitle}>Adjust Time</Text>
         <Text style={styles.was}>
           was {formatClipTime(oldStart)} – {formatClipTime(oldEnd)}
         </Text>

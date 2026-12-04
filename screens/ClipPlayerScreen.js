@@ -371,15 +371,6 @@ export default function ClipPlayerScreen() {
     }).start();
   }, [editShift, pb.slotShift]);
 
-  // Opened from a clip's "Adjust Time" menu item: bring the panel up once the screen has
-  // slid in (handleEditTimes is set further down, on every render)
-  const editTimesRef = useRef(null);
-  useEffect(() => {
-    if (!params.adjustTime) return undefined;
-    const timer = setTimeout(() => editTimesRef.current?.(), 450);
-    return () => clearTimeout(timer);
-  }, []);
-
   // the phone's Back button closes the edit panel (without saving)
   useEffect(() => {
     if (!editing) return undefined;
@@ -537,8 +528,6 @@ export default function ClipPlayerScreen() {
     else if (inApp && ended) pb.replay();
     animateEdit(1);
   };
-
-  editTimesRef.current = currentClip.id ? handleEditTimes : null;
 
   const draft = pb.editDraft;
   const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end || 0);

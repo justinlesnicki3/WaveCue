@@ -26,6 +26,7 @@ import DJLibraryScreen from './screens/DJLibraryScreen';
 import MyLeaksScreen from './screens/MyLeaksScreen';
 import ClipScreen from './screens/ClipScreen';
 import ClipPlayerScreen from './screens/ClipPlayerScreen';
+import AdjustTimeScreen from './screens/AdjustTimeScreen';
 import PlaylistDetailScreen from './screens/PlaylistDetailScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
@@ -163,6 +164,8 @@ function AppInner() {
             <Stack.Screen name="Clip" component={ClipScreen} />
             <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} />
             <Stack.Screen name="ClipPlayer" component={ClipPlayerScreen} />
+            {/* a normal screen sliding up (not a native sheet), so the mini player stays on top */}
+            <Stack.Screen name="AdjustTime" component={AdjustTimeScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen
               name="Settings"
               component={SettingsScreen}

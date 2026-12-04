@@ -569,6 +569,34 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  // Change when a clip starts and ends (fixing a clip that starts too late or ends too
+  // early). Only this clip changes: a copy saved in another playlist keeps its own times.
+  // Returns the clip with its new times.
+  const updateClipTimes = async (clip, startSec, endSec) => {
+    const userId = await getUserId();
+    if (!userId) throw new Error('Not logged in');
+    if (!clip?.id) throw new Error('This clip has not been saved yet.');
+
+    const { data, error } = await supabase
+      .from('clips')
+      .update({ start_sec: startSec, end_sec: endSec })
+      .eq('user_id', userId)
+      .eq('id', clip.id)
+      .select('id');
+    if (error) throw error;
+    // a blocked update isn't an error in Supabase, it just changes nothing
+    if (!data?.length) throw new Error('The change could not be saved.');
+
+    setPlaylists((prev) =>
+      prev.map((p) =>
+        p.clips?.some((c) => c.id === clip.id)
+          ? { ...p, clips: p.clips.map((c) => (c.id === clip.id ? { ...c, start: startSec, end: endSec } : c)) }
+          : p
+      )
+    );
+    return { ...clip, start: startSec, end: endSec };
+  };
+
   // ---------- YouTube refresh ----------
   // New Sets = every set published in the last NEW_SET_WINDOW_DAYS by a subscribed DJ.
   // A full refresh rebuilds the list, so sets drop off once they age past the window.
@@ -774,6 +802,7 @@ export const AppProvider = ({ children }) => {
         addClipToPlaylist,
         removeClipFromPlaylist,
         setClipFavorite,
+        updateClipTimes,
         removePlaylist,
         renamePlaylist,
 

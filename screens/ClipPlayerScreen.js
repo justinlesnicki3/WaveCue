@@ -130,7 +130,8 @@ function formatTime(value) {
 
 // The top of the screen for one clip: DJ photo fading into the dark background, with the
 // clip's title, set and times over it
-function ClipHero({ clip, index, total, topInset }) {
+// onEditTimes: shows an Edit button next to the times (only on the clip that's showing)
+function ClipHero({ clip, index, total, topInset, onEditTimes }) {
   const thumbnailUri = `https://img.youtube.com/vi/${clip.videoId}/hqdefault.jpg`;
   const dj = findDjForSetTitle(clip.djSetTitle);
   const backdrop = dj?.image ?? { uri: thumbnailUri };
@@ -157,13 +158,27 @@ function ClipHero({ clip, index, total, topInset }) {
           </Text>
         )}
 
-        <View style={styles.timePill}>
-          <Ionicons name="time-outline" size={14} color="#fff" />
-          <Text style={styles.timeText}>
-            {formatTime(startSec)} – {formatTime(endSec)}
-          </Text>
-          <Text style={styles.timeDivider}>·</Text>
-          <Text style={styles.timeText}>{clipDurationLabel(startSec, endSec)}</Text>
+        <View style={styles.timeRow}>
+          <View style={styles.timePill}>
+            <Ionicons name="time-outline" size={14} color="#fff" />
+            <Text style={styles.timeText}>
+              {formatTime(startSec)} – {formatTime(endSec)}
+            </Text>
+            <Text style={styles.timeDivider}>·</Text>
+            <Text style={styles.timeText}>{clipDurationLabel(startSec, endSec)}</Text>
+          </View>
+          {onEditTimes && (
+            <TouchableOpacity
+              style={styles.editTimesButton}
+              onPress={onEditTimes}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Edit clip times"
+            >
+              <Ionicons name="pencil" size={13} color="#fff" />
+              <Text style={styles.editTimesText}>Edit</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </ImageBackground>
@@ -183,8 +198,12 @@ export default function ClipPlayerScreen() {
   // Playback lives app-wide (context/ClipPlaybackContext.js) so it can continue in the
   // mini player after you leave this screen. `resume` = reopened from the mini player.
   const pb = useClipPlayback();
+  // set once this screen's session is in place; after that the session is followed even
+  // when its clip list is replaced (e.g. a clip's times were edited)
+  const startedRef = useRef(!!params.resume);
 
   useLayoutEffect(() => {
+    startedRef.current = true;
     if (params.resume) return;
     pb.startSession({
       clips: params.clips ?? [],
@@ -197,7 +216,7 @@ export default function ClipPlayerScreen() {
   }, []);
 
   // Until the session above is in place, show what this screen was opened with
-  const session = params.resume
+  const session = startedRef.current && pb.session
     ? pb.session
     : pb.session && pb.session.clips === params.clips
       ? pb.session
@@ -412,6 +431,14 @@ export default function ClipPlayerScreen() {
     });
   };
 
+  // Edit: opens the start / end wheels for this clip. The player stops while you edit and
+  // plays the clip with its new times when you save.
+  const handleEditTimes = () => {
+    setMenuOpen(false);
+    pb.close();
+    navigation.navigate('EditClipTimes', { clip: currentClip });
+  };
+
   // Backup for videos that can't play inside the app
   const handleOpenInYouTube = async () => {
     pb.pause();
@@ -434,7 +461,13 @@ export default function ClipPlayerScreen() {
           </Animated.View>
         )}
         <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: incomingX }] }]}>
-          <ClipHero clip={currentClip} index={currentIndex} total={clips.length} topInset={insets.top} />
+          <ClipHero
+            clip={currentClip}
+            index={currentIndex}
+            total={clips.length}
+            topInset={insets.top}
+            onEditTimes={currentClip.id ? handleEditTimes : undefined}
+          />
         </Animated.View>
       </View>
 
@@ -795,11 +828,11 @@ const styles = StyleSheet.create({
   },
   title: { color: '#fff', fontSize: 30, fontWeight: '800' },
   setTitle: { color: '#b4b4be', fontSize: 15, marginTop: 4 },
+  // times pill, with the Edit button to its right
+  timeRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   timePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: 12,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 14,
@@ -807,6 +840,17 @@ const styles = StyleSheet.create({
   },
   timeText: { color: '#fff', fontSize: 13, fontWeight: '600', marginLeft: 6 },
   timeDivider: { color: '#aaa', marginLeft: 6 },
+  editTimesButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  editTimesText: { color: '#fff', fontSize: 13, fontWeight: '600', marginLeft: 5, textDecorationLine: 'underline' },
 
   body: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
 

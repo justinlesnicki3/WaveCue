@@ -65,6 +65,26 @@ export function ClipPlaybackProvider({ children }) {
   );
   const clearQueue = useCallback(() => updateQueue(() => []), [updateQueue]);
 
+  // A clip's times were edited: use the new times wherever that clip is (the playlist
+  // being played, the clip playing from the queue, clips waiting in the queue)
+  const updateClip = useCallback(
+    (clipId, changes) => {
+      if (!clipId) return;
+      const fix = (clip) => (clip?.id === clipId ? { ...clip, ...changes } : clip);
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              clips: prev.clips.map(fix),
+              queued: prev.queued ? { ...prev.queued, clip: fix(prev.queued.clip) } : prev.queued,
+            }
+          : prev
+      );
+      updateQueue((q) => q.map((item) => ({ ...item, clip: fix(item.clip) })));
+    },
+    [updateQueue]
+  );
+
   // ---------- Shuffle & loop (like a music app) ----------
   // repeatMode: 'off' (stop after the last clip), 'all' (start the playlist over),
   // 'one' (replay the current clip). Shuffle plays the playlist in a random order: each
@@ -349,6 +369,7 @@ export function ClipPlaybackProvider({ children }) {
     removeFromQueue,
     removeClipFromQueue,
     clearQueue,
+    updateClip,
     miniRectRef,
     startSec,
     endSec,

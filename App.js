@@ -26,7 +26,6 @@ import DJLibraryScreen from './screens/DJLibraryScreen';
 import MyLeaksScreen from './screens/MyLeaksScreen';
 import ClipScreen from './screens/ClipScreen';
 import ClipPlayerScreen from './screens/ClipPlayerScreen';
-import EditClipTimesScreen from './screens/EditClipTimesScreen';
 import PlaylistDetailScreen from './screens/PlaylistDetailScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
@@ -164,7 +163,6 @@ function AppInner() {
             <Stack.Screen name="Clip" component={ClipScreen} />
             <Stack.Screen name="PlaylistDetail" component={PlaylistDetailScreen} />
             <Stack.Screen name="ClipPlayer" component={ClipPlayerScreen} />
-            <Stack.Screen name="EditClipTimes" component={EditClipTimesScreen} />
             <Stack.Screen
               name="Settings"
               component={SettingsScreen}

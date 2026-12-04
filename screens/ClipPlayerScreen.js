@@ -10,6 +10,7 @@ import {
   Easing,
   FlatList,
   BackHandler,
+  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { CLIP_PLAYBACK } from '../config/playback';
@@ -30,6 +31,8 @@ import {
 
 import { confirmDeleteClip, deleteClipFromPlaylist } from '../services/playlistService';
 import { currentClipOf, playKeyOf } from '../services/clipQueue';
+import { fetchVideoDurationSeconds } from '../services/youtube';
+import EditTimesPanel from '../components/EditTimesPanel';
 
 const BG = '#0e0e12';
 const PLAY_RED = '#e62117';
@@ -46,6 +49,12 @@ const BODY_SLIDE_PX = 48; // the lower content just nudges in, rather than a ful
 // YouTube doesn't allow while it plays)
 const PANEL_MS = 260;
 const PANEL_ROW_H = 64;
+
+// Edit times: the video slides up (to just under the back button) and the panel with the
+// wheels slides up under it, over a blurred copy of the DJ photo
+const EDIT_MS = 320;
+const EDIT_VIDEO_TOP = 56; // below the safe area: room for the back button
+const FALLBACK_SET_SECONDS = 6 * 3600; // if the set's length can't be looked up
 
 // Every clip in the playlist, with the current one highlighted. Tapping a clip plays it.
 // (queuedPlaying: a queued clip is playing, so none of the playlist's clips is.)
@@ -193,7 +202,7 @@ export default function ClipPlayerScreen() {
   const { width, height } = useWindowDimensions();
   const params = route.params ?? {};
 
-  const { playlists, removeClipFromPlaylist } = useAppContext();
+  const { playlists, removeClipFromPlaylist, updateClipTimes } = useAppContext();
 
   // Playback lives app-wide (context/ClipPlaybackContext.js) so it can continue in the
   // mini player after you leave this screen. `resume` = reopened from the mini player.
@@ -313,6 +322,65 @@ export default function ClipPlayerScreen() {
   // ⋯ menu in the top-right corner (Delete clip)
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // ---------- Edit times, while the clip keeps playing ----------
+  // The times being tried are pb.editDraft (heard right away; the clip loops meanwhile).
+  // Save writes them to the clip; Cancel goes back to the old ones.
+  const [editing, setEditing] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editOriginal, setEditOriginal] = useState(null); // { start, end } before editing
+  const [editSetLength, setEditSetLength] = useState(null);
+  const editAnim = useRef(new Animated.Value(0)).current;
+  const editingRef = useRef(false);
+  // how far the video moves up: from its spot under the photo (measured once it's showing;
+  // estimated before that) to just below the back button
+  const videoY = pb.slot?.y ?? height * 0.4 + 16;
+  const editShift = Math.min(0, insets.top + EDIT_VIDEO_TOP - videoY);
+
+  const animateEdit = useCallback(
+    (to, done) => {
+      const timing = { duration: EDIT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+      Animated.parallel([
+        Animated.timing(editAnim, { toValue: to, ...timing }),
+        Animated.timing(pb.slotShift, { toValue: to ? editShift : 0, ...timing }),
+      ]).start(({ finished }) => {
+        if (finished) done?.();
+      });
+    },
+    [editAnim, pb.slotShift, editShift]
+  );
+
+  const stopEditing = useCallback(() => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    pb.setEditDraft(null); // back to the clip's saved times
+    animateEdit(0, () => {
+      setEditing(false);
+      setEditSaving(false);
+    });
+  }, [animateEdit, pb.setEditDraft]);
+
+  // the video can appear after editing starts (Edit on a clip that wasn't playing yet):
+  // move it to the edit position once its real spot is known
+  useEffect(() => {
+    if (!editingRef.current) return;
+    Animated.timing(pb.slotShift, {
+      toValue: editShift,
+      duration: EDIT_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [editShift, pb.slotShift]);
+
+  // the phone's Back button closes the edit panel (without saving)
+  useEffect(() => {
+    if (!editing) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopEditing();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, stopEditing]);
+
   // Tell the app-wide player where to draw itself on this screen. Measured on layout and
   // again once the slide-in animation finishes; cleared when you leave, which shrinks the
   // player to the mini player.
@@ -332,14 +400,23 @@ export default function ClipPlayerScreen() {
       return () => {
         unsubscribe();
         pb.setSlot(null);
+        // leaving mid-edit drops the unsaved times
+        if (editingRef.current) {
+          editingRef.current = false;
+          pb.setEditDraft(null);
+          pb.slotShift.setValue(0);
+          editAnim.setValue(0);
+          setEditing(false);
+          setEditSaving(false);
+        }
       };
-    }, [measureSlot, navigation, pb.setSlot])
+    }, [measureSlot, navigation, pb.setSlot, pb.setEditDraft, pb.slotShift, editAnim])
   );
 
   const backButton = (
     <TouchableOpacity
       style={[styles.circleBtn, { top: insets.top + 8 }]}
-      onPress={() => navigation.goBack()}
+      onPress={() => (editingRef.current ? stopEditing() : navigation.goBack())}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
     >
       <Ionicons name="chevron-back" size={22} color="#fff" />
@@ -431,13 +508,63 @@ export default function ClipPlayerScreen() {
     });
   };
 
-  // Edit: opens the start / end wheels for this clip. The player stops while you edit and
-  // plays the clip with its new times when you save.
+  // Edit: slides the video up and the start / end wheels up under it. The clip keeps
+  // playing (starting it if needed) and loops, so changes can be heard as they're made.
   const handleEditTimes = () => {
+    if (editingRef.current) return;
     setMenuOpen(false);
-    pb.close();
-    navigation.navigate('EditClipTimes', { clip: currentClip });
+    if (panelVisible) closePanel();
+    setEditOriginal({ start: startSec, end: endSec });
+    setEditSetLength(null);
+    fetchVideoDurationSeconds(currentClip.videoId)
+      .then((sec) => {
+        if (sec > 0) setEditSetLength(sec);
+      })
+      .catch(() => {});
+    pb.setEditDraft({ key: playKey, start: startSec, end: endSec });
+    editingRef.current = true;
+    setEditing(true);
+    if (inApp && !playerOpen) pb.play();
+    else if (inApp && ended) pb.replay();
+    animateEdit(1);
   };
+
+  const draft = pb.editDraft;
+  const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end || 0);
+  // same rules as making a clip: if Start passes End, End follows; End stays after Start
+  const changeDraftStart = (sec) => {
+    const s = Math.max(0, Math.min(sec, editMax - 1));
+    const length = (editOriginal?.end ?? 30) - (editOriginal?.start ?? 0) || 30;
+    pb.setEditDraft((d) => (d ? { ...d, start: s, end: d.end > s ? d.end : Math.min(editMax, s + length) } : d));
+  };
+  const changeDraftEnd = (sec) => {
+    pb.setEditDraft((d) => (d ? { ...d, end: Math.max(d.start + 1, Math.min(sec, editMax)) } : d));
+  };
+  const hearAt = (sec) => {
+    pb.playerRef.current?.seekTo(sec, true);
+    pb.play();
+  };
+
+  const saveEditing = async () => {
+    if (!draft || !editOriginal) return;
+    const { start, end } = draft;
+    if (start === editOriginal.start && end === editOriginal.end) {
+      stopEditing();
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await updateClipTimes(currentClip, start, end);
+      pb.updateClip(currentClip.id, { start, end });
+      stopEditing();
+    } catch (e) {
+      setEditSaving(false);
+      Alert.alert('Could not save', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const editPanelTop = insets.top + EDIT_VIDEO_TOP + playerH + 10;
+  const editBackdrop = findDjForSetTitle(currentClip.djSetTitle)?.image ?? { uri: thumbnailUri };
 
   // Backup for videos that can't play inside the app
   const handleOpenInYouTube = async () => {
@@ -469,26 +596,6 @@ export default function ClipPlayerScreen() {
             onEditTimes={currentClip.id ? handleEditTimes : undefined}
           />
         </Animated.View>
-      </View>
-
-      {backButton}
-
-      {/* ---------- Top right: position in the playlist, then the ⋯ menu ---------- */}
-      <View style={[styles.headerRight, { top: insets.top + 8 }]}>
-        {(clips.length > 1 || queuedPlaying) && (
-          <View style={styles.positionPill}>
-            <Text style={styles.positionText}>
-              {queuedPlaying ? 'From queue' : `${currentIndex + 1} / ${clips.length}`}
-            </Text>
-          </View>
-        )}
-        <TouchableOpacity
-          style={styles.headerCircle}
-          onPress={() => setMenuOpen((o) => !o)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="ellipsis-vertical" size={18} color="#fff" />
-        </TouchableOpacity>
       </View>
 
       {/* ---------- Thumbnail (tap to play), which turns into the in-app player ---------- */}
@@ -737,6 +844,64 @@ export default function ClipPlayerScreen() {
         )}
       </View>
 
+      {/* ---------- Edit times: blurred DJ photo behind the raised video, wheels below it ---------- */}
+      {editing && (
+        <Animated.View style={[styles.editBackdrop, { height: editPanelTop + 24, opacity: editAnim }]}>
+          <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
+          <View style={[StyleSheet.absoluteFill, styles.editBackdropTint]} />
+        </Animated.View>
+      )}
+      {editing && draft && editOriginal && (
+        <Animated.View
+          style={[
+            styles.editPanelWrap,
+            {
+              top: editPanelTop,
+              transform: [{ translateY: editAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
+            },
+          ]}
+        >
+          <EditTimesPanel
+            start={draft.start}
+            end={draft.end}
+            oldStart={editOriginal.start}
+            oldEnd={editOriginal.end}
+            max={editMax}
+            setLength={editSetLength}
+            onChangeStart={changeDraftStart}
+            onChangeEnd={changeDraftEnd}
+            onHearStart={() => hearAt(draft.start)}
+            onHearEnd={() => hearAt(Math.max(draft.start, draft.end - 5))}
+            onSave={saveEditing}
+            onCancel={stopEditing}
+            saving={editSaving}
+            bottomInset={insets.bottom}
+          />
+        </Animated.View>
+      )}
+
+      {backButton}
+
+      {/* ---------- Top right: position in the playlist, then the ⋯ menu ---------- */}
+      {!editing && (
+      <View style={[styles.headerRight, { top: insets.top + 8 }]}>
+        {(clips.length > 1 || queuedPlaying) && (
+          <View style={styles.positionPill}>
+            <Text style={styles.positionText}>
+              {queuedPlaying ? 'From queue' : `${currentIndex + 1} / ${clips.length}`}
+            </Text>
+          </View>
+        )}
+        <TouchableOpacity
+          style={styles.headerCircle}
+          onPress={() => setMenuOpen((o) => !o)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="ellipsis-vertical" size={18} color="#fff" />
+        </TouchableOpacity>
+      </View>
+      )}
+
       {/* ---------- ⋯ menu: tap anywhere else to close ---------- */}
       {menuOpen && (
         <>
@@ -840,6 +1005,9 @@ const styles = StyleSheet.create({
   },
   timeText: { color: '#fff', fontSize: 13, fontWeight: '600', marginLeft: 6 },
   timeDivider: { color: '#aaa', marginLeft: 6 },
+  editBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: BG },
+  editBackdropTint: { backgroundColor: 'rgba(14,14,18,0.35)' },
+  editPanelWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   editTimesButton: {
     flexDirection: 'row',
     alignItems: 'center',

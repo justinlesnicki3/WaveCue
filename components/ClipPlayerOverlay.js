@@ -87,6 +87,18 @@ const PLAYER_PAGE_JS = `
     setInterval(function () {
       var f = window.__wcFade;
       if (!f || typeof player === 'undefined' || !player || !player.getCurrentTime) return;
+      // 4. Lets the app change the fade times while the clip plays (editing a clip's times).
+      //    The player library can't run new scripts in this page, but its seekTo() writes its
+      //    arguments into one; seekTo('wc-fade') is the app's "settings changed" call, so the
+      //    real seekTo has to ignore it (see updatePageFade below).
+      if (!window.__wcSeekWrapped && player.seekTo) {
+        var realSeekTo = player.seekTo.bind(player);
+        player.seekTo = function (t, ahead) {
+          if (t === 'wc-fade') return;
+          return realSeekTo(t, ahead);
+        };
+        window.__wcSeekWrapped = true;
+      }
       var t = player.getCurrentTime();
       if (typeof t !== 'number') return;
       var level = 1;
@@ -124,6 +136,19 @@ function fadeConfigJS(startSec, endSec, videoId) {
     videoId: videoId || '',
   };
   return `window.__wcFade = ${JSON.stringify(cfg)};`;
+}
+
+// Change the fade times in a player page that's already loaded (a clip's times being edited
+// while it plays). The expression updates the settings and returns 'wc-fade', which the page's
+// seekTo ignores; if the page hasn't set that up yet, it "seeks" to where it already is.
+function updatePageFade(player, startSec, endSec) {
+  const s = Number(startSec) || 0;
+  const e = Number(endSec) || 0;
+  player?.seekTo(
+    `(function(){var f=window.__wcFade;if(f){f.start=${s};f.end=${e};}` +
+      `return window.__wcSeekWrapped?'wc-fade':player.getCurrentTime();})()`,
+    true
+  );
 }
 
 // The one YouTube player in the app. When the clip screen is showing it reports a "slot"
@@ -208,7 +233,23 @@ export default function ClipPlayerOverlay() {
     close,
     onStateChange,
     onReady,
+    slotShift,
   } = useClipPlayback();
+
+  // Fade times follow the clip's times when they're edited during playback. (They're also
+  // set when each clip loads; this is only for changes after that.)
+  const loadedTimesRef = useRef(null);
+  useEffect(() => {
+    if (!open) {
+      loadedTimesRef.current = null;
+      return;
+    }
+    const last = loadedTimesRef.current;
+    loadedTimesRef.current = { clipKey, startSec, endSec };
+    if (!last || last.clipKey !== clipKey) return; // a new clip loads with its own settings
+    if (last.startSec === startSec && last.endSec === endSec) return;
+    updatePageFade(playerRef.current, startSec, endSec);
+  }, [open, clipKey, startSec, endSec, playerRef]);
 
   const mini = !slot;
 
@@ -281,7 +322,7 @@ export default function ClipPlayerOverlay() {
   // clip screen's slot; the mini player sits at 0,0 and is moved by the drag offset.
   const position = mini
     ? { left: 0, top: 0, width: MINI_SIZE, transform: pan.getTranslateTransform() }
-    : { left: slot.x, top: slot.y, width: slot.width, transform: [{ translateX: 0 }, { translateY: 0 }] };
+    : { left: slot.x, top: slot.y, width: slot.width, transform: [{ translateX: 0 }, { translateY: slotShift }] };
 
   const expand = () => {
     if (navigationRef.isReady()) navigationRef.navigate('ClipPlayer', { resume: true });
@@ -311,9 +352,10 @@ export default function ClipPlayerOverlay() {
           videoId={currentClip.videoId}
           play={playing}
           forceAndroidAutoplay
+          // No YouTube `end`: the app stops the clip itself (see ClipPlaybackContext), so an
+          // end time edited during playback can be later than the one the video loaded with
           initialPlayerParams={{
             start: Math.floor(startSec),
-            ...(endSec > startSec ? { end: Math.ceil(endSec) } : {}),
             rel: false,
           }}
           webViewProps={{

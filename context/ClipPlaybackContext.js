@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Animated } from 'react-native';
 import { toSecondsMaybe } from '../services/clipPlayerService';
 import { currentClipOf, playKeyOf } from '../services/clipQueue';
 
@@ -26,6 +27,17 @@ export function ClipPlaybackProvider({ children }) {
   // where the clip screen wants the player drawn ({ x, y, width, height } in window
   // coordinates); null whenever that screen isn't showing, which means "mini player"
   const [slot, setSlot] = useState(null);
+  // Moves the full-size player up or down from its slot (the clip screen slides the video
+  // up while the edit-times panel is open). Not used by the mini player.
+  const slotShift = useRef(new Animated.Value(0)).current;
+
+  // ---------- Editing a clip's times while it plays ----------
+  // { key, start, end }: times being tried out on the clip that's playing (key = its play
+  // key). They take effect straight away (end check, fades, Replay), and while editing the
+  // clip loops instead of moving on, so you can hear the new start and end.
+  const [editDraft, setEditDraft] = useState(null);
+  const editDraftRef = useRef(null);
+  editDraftRef.current = editDraft;
 
   const sessionRef = useRef(null);
   sessionRef.current = session;
@@ -129,8 +141,9 @@ export function ClipPlaybackProvider({ children }) {
   }, []);
 
   const currentClip = currentClipOf(session);
-  const startSec = toSecondsMaybe(currentClip?.start);
-  const endSec = toSecondsMaybe(currentClip?.end);
+  const draft = editDraft && editDraft.key === playKeyOf(session) ? editDraft : null;
+  const startSec = draft ? draft.start : toSecondsMaybe(currentClip?.start);
+  const endSec = draft ? draft.end : toSecondsMaybe(currentClip?.end);
 
   // ---------- One-press play ----------
   // Pressing Play should start the clip without also tapping YouTube's own play button.
@@ -197,7 +210,8 @@ export function ClipPlaybackProvider({ children }) {
     if (!key || (forKey && forKey !== key) || endedKeyRef.current === key) return;
     endedKeyRef.current = key;
 
-    const loopOne = repeatRef.current === 'one';
+    // while its times are being edited, a clip loops (so the new end and start can be heard)
+    const loopOne = repeatRef.current === 'one' || !!editDraftRef.current;
     if (!loopOne && queueRef.current.length) {
       playQueued(queueRef.current[0].qid);
       return;
@@ -206,7 +220,7 @@ export function ClipPlaybackProvider({ children }) {
     const next = loopOne ? s.index : neighborIndex(s, 1);
     if (loopOne || (next === s.index && !s.queued)) {
       // loop this clip (or a one-clip playlist on loop): jump back to its start
-      playerRef.current?.seekTo(toSecondsMaybe(clip.start), true);
+      playerRef.current?.seekTo(startSecRef.current ?? toSecondsMaybe(clip.start), true);
       setEnded(false);
       setPlaying(true);
       // let this clip end again later (the end check fires a few more times before the seek lands)
@@ -370,6 +384,9 @@ export function ClipPlaybackProvider({ children }) {
     removeClipFromQueue,
     clearQueue,
     updateClip,
+    editDraft: draft,
+    setEditDraft,
+    slotShift,
     miniRectRef,
     startSec,
     endSec,

@@ -40,7 +40,7 @@ const MOMENTUM_SECONDS = 0.32;
 const SETTLE = { stiffness: 150, damping: 24.5, mass: 1 };
 const RUBBER = 0.35; // how much the wheel gives when pulled past either end
 
-function WheelRow({ index, offset, text, styles }) {
+function WheelRow({ index, offset, text, styles, compact }) {
   const animatedStyle = useAnimatedStyle(() => {
     // rows away from the middle (negative = above)
     const d = (index * ITEM_H - offset.value) / ITEM_H;
@@ -57,12 +57,12 @@ function WheelRow({ index, offset, text, styles }) {
   });
   return (
     <Animated.View style={[styles.item, animatedStyle]}>
-      <Text style={styles.itemText}>{text}</Text>
+      <Text style={[styles.itemText, compact && styles.itemTextCompact]}>{text}</Text>
     </Animated.View>
   );
 }
 
-function WheelColumn({ count, value, onChange, label }) {
+function WheelColumn({ count, value, onChange, label, compact }) {
   const styles = useThemedStyles(makeStyles);
   // how far the wheel is turned, in points (row i is in the middle at i * ITEM_H)
   const offset = useSharedValue(value * ITEM_H);
@@ -165,7 +165,7 @@ function WheelColumn({ count, value, onChange, label }) {
   }));
 
   return (
-    <View style={styles.column}>
+    <View style={[styles.column, compact && styles.columnCompact]}>
       <GestureDetector gesture={gesture}>
         <View style={styles.window} collapsable={false}>
           <Animated.View style={listStyle}>
@@ -176,6 +176,7 @@ function WheelColumn({ count, value, onChange, label }) {
                 offset={offset}
                 text={String(i).padStart(2, '0')}
                 styles={styles}
+                compact={compact}
               />
             ))}
           </Animated.View>
@@ -186,7 +187,8 @@ function WheelColumn({ count, value, onChange, label }) {
   );
 }
 
-export default function TimeWheel({ value, max, onChange }) {
+// compact: narrower columns, so two wheels fit side by side (the clip player's edit panel)
+export default function TimeWheel({ value, max, onChange, compact = false }) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const showHours = max >= 3600;
@@ -198,21 +200,23 @@ export default function TimeWheel({ value, max, onChange }) {
   const hourCount = Math.floor(max / 3600) + 1;
   const minuteCount = showHours ? 60 : Math.floor(max / 60) + 1;
 
-  const colon = <Text style={[styles.colon, { color: colors.textMuted }]}>:</Text>;
+  const colon = (
+    <Text style={[styles.colon, compact && styles.colonCompact, { color: colors.textMuted }]}>:</Text>
+  );
 
   return (
-    <View style={styles.wheel}>
+    <View style={[styles.wheel, compact && styles.wheelCompact]}>
       {/* band behind the middle row */}
-      <View pointerEvents="none" style={styles.band} />
+      <View pointerEvents="none" style={[styles.band, compact && styles.bandCompact]} />
       {showHours && (
         <>
-          <WheelColumn count={hourCount} value={h} label="hr" onChange={(v) => onChange(v * 3600 + m * 60 + s)} />
+          <WheelColumn compact={compact} count={hourCount} value={h} label="hr" onChange={(v) => onChange(v * 3600 + m * 60 + s)} />
           {colon}
         </>
       )}
-      <WheelColumn count={minuteCount} value={m} label="min" onChange={(v) => onChange(h * 3600 + v * 60 + s)} />
+      <WheelColumn compact={compact} count={minuteCount} value={m} label="min" onChange={(v) => onChange(h * 3600 + v * 60 + s)} />
       {colon}
-      <WheelColumn count={60} value={s} label="sec" onChange={(v) => onChange(h * 3600 + m * 60 + v)} />
+      <WheelColumn compact={compact} count={60} value={s} label="sec" onChange={(v) => onChange(h * 3600 + m * 60 + v)} />
     </View>
   );
 }
@@ -243,4 +247,10 @@ const makeStyles = (c) => ({
   itemText: { fontSize: 22, fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 11, color: c.textMuted, marginTop: 2, fontWeight: '600' },
   colon: { fontSize: 22, fontWeight: '700', lineHeight: ITEM_H, marginTop: CENTER },
+  // compact
+  wheelCompact: { paddingHorizontal: 2 },
+  bandCompact: { left: 4, right: 4 },
+  columnCompact: { width: 38 },
+  itemTextCompact: { fontSize: 19 },
+  colonCompact: { fontSize: 18 },
 });

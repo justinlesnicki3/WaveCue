@@ -5,8 +5,8 @@ import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, Animated, E
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppContext } from '../AppContext';
-import { Keyboard, TouchableWithoutFeedback } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Keyboard } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
 import TimeWheel from '../components/TimeWheel';
 import { fetchVideoDurationSeconds } from '../services/youtube';
@@ -28,6 +28,8 @@ function ClipScreen() {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef(null);
   const { title, videoId } = route.params; //extract dj set info passed from search results
 
   const { addLeak, playlists, addClipToPlaylist } = useAppContext(); //gloabal state access, allow updating playlists across entrie app
@@ -75,6 +77,8 @@ function ClipScreen() {
   //animation function that smoothly reveals the clip creation form
   const animateFormIn = () => {
     setShowForm(true);
+    // bring the form up into view (the thumbnail can scroll off the top)
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 230, animated: true }), 120);
     Animated.parallel([
       Animated.timing(formOpacity, {
         toValue: 1,
@@ -152,7 +156,6 @@ function ClipScreen() {
 
   //Main render, build UI
   return (
-  <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
   <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
     <View style={styles.headerRow}>
       <TouchableOpacity
@@ -166,14 +169,19 @@ function ClipScreen() {
     <KeyboardAvoidingView
       style={{ flex: 1 }}
 
-      //checks what kind of platform we are using because ios uses "Padding" as android uses "height"
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      // iOS: pad the page above the keyboard. Android resizes the screen for the keyboard by
+      // itself ('height' there left a gap under the buttons after the keyboard closed)
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0} // tweak if needed
     >
       {/*Allows scrolling when content exceeds height*/}
+      {/* tapping an empty spot or dragging the page puts the keyboard away. The time wheels
+          catch up/down drags, so the page scrolls from the parts around them; Save / Cancel
+          are pinned below the page so they're always reachable. */}
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         showsVerticalScrollIndicator={false}
@@ -210,8 +218,8 @@ function ClipScreen() {
               placeholder="Enter song or clip name"
               value={clipTitle}
               onChangeText={setClipTitle}
-              returnKeyType="next"
-              blurOnSubmit={false}
+              returnKeyType="done"
+              onSubmitEditing={Keyboard.dismiss}
             />
             
             {/*start / end time wheels*/}
@@ -231,21 +239,26 @@ function ClipScreen() {
               Clip length {formatClipTime(end - start)}
               {setLength ? `  ·  Set length ${formatClipTime(setLength)}` : ''}
             </Text>
-
-            {/*opens the playlist sheet (or "create a playlist" if none exist yet)*/}
-            <TouchableOpacity style={styles.saveButton} onPress={handleOpenPlaylistSheet}>
-              <Ionicons name="add-circle-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.saveButtonText}>Save to Playlist</Text>
-            </TouchableOpacity>
-
-
-            {/*cancel button to trigger animations out and reset all form fields*/}
-            <TouchableOpacity style={styles.cancelButton} onPress={animateFormOut}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
           </Animated.View>
         )}
       </ScrollView>
+
+      {/* pinned under the page while making a clip, so Save is always on screen
+          (above the keyboard too) */}
+      {showForm && (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          {/*opens the playlist sheet (or "create a playlist" if none exist yet)*/}
+          <TouchableOpacity style={styles.saveButton} onPress={handleOpenPlaylistSheet}>
+            <Ionicons name="add-circle-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+            <Text style={styles.saveButtonText}>Save to Playlist</Text>
+          </TouchableOpacity>
+
+          {/*cancel button to trigger animations out and reset all form fields*/}
+          <TouchableOpacity style={styles.cancelButton} onPress={animateFormOut}>
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </KeyboardAvoidingView>
 
     <PlaylistPickerSheet
@@ -255,7 +268,6 @@ function ClipScreen() {
       onClose={() => setShowPlaylistSheet(false)}
     />
     </SafeAreaView>
-  </TouchableWithoutFeedback>
 );
 }
 
@@ -275,9 +287,10 @@ const makeStyles = (c) => ({
   makeClipText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   label: { fontSize: 14, fontWeight: '600', marginTop: 10, marginBottom: 4, color: c.textSecondary },
   input: { borderColor: c.borderStrong, borderWidth: 1, borderRadius: 6, padding: 10, marginBottom: 10, color: c.text, backgroundColor: c.field },
-  saveButton: { flexDirection: 'row', justifyContent: 'center', backgroundColor: c.primaryFill, paddingVertical: 12, borderRadius: 8, alignItems: 'center', marginTop: 20 },
+  footer: { paddingHorizontal: 20, paddingTop: 10, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.border },
+  saveButton: { flexDirection: 'row', justifyContent: 'center', backgroundColor: c.primaryFill, paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
   saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  cancelButton: { paddingVertical: 10, alignItems: 'center', marginTop: 10 },
+  cancelButton: { paddingVertical: 8, alignItems: 'center', marginTop: 4 },
   cancelText: { color: c.textMuted, fontSize: 15 },
   timeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 },
   timeValue: { fontSize: 14, fontWeight: '700', color: c.text, marginBottom: 4, fontVariant: ['tabular-nums'] },

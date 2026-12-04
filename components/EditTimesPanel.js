@@ -95,7 +95,8 @@ export default function EditTimesPanel({
   );
 }
 
-const PLAY_RED = '#e62117';
+const NAVY = '#33498e'; // WaveCue navy, like the clip cards and buttons elsewhere
+const ACCENT = '#8fa3f0'; // lighter navy for text on this dark panel
 
 const styles = StyleSheet.create({
   panel: {
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
   },
   label: { color: '#c9c9d4', fontSize: 13, fontWeight: '600' },
   timeValue: { color: '#fff', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  timeChanged: { color: PLAY_RED },
+  timeChanged: { color: ACCENT },
   hearButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: PLAY_RED,
+    backgroundColor: NAVY,
     paddingVertical: 12,
     borderRadius: 10,
     minHeight: 46,

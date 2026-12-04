@@ -35,7 +35,14 @@ import { fetchVideoDurationSeconds } from '../services/youtube';
 import EditTimesPanel from '../components/EditTimesPanel';
 
 const BG = '#0e0e12';
-const PLAY_RED = '#e62117';
+const YOUTUBE_RED = '#e62117'; // only for YouTube's own logo
+// WaveCue navy, the same as the clip cards and buttons elsewhere in the app: buttons get
+// the clip cards' gradient; icons and text that are "on" get the lighter navy used in dark
+// mode, which reads on this dark screen
+const NAVY = '#33498e';
+const NAVY_LIGHT = '#5a74e0';
+const ACCENT = '#8fa3f0';
+const BUTTON_GRADIENT = [NAVY, NAVY_LIGHT];
 
 // YouTube requires embedded players to be at least 200 x 200
 const MIN_PLAYER_SIZE = 200;
@@ -92,7 +99,7 @@ function PlaylistPanel({
           </Text>
         </View>
         {isCurrent ? (
-          <Ionicons name={playing ? 'volume-high' : 'pause'} size={18} color={PLAY_RED} />
+          <Ionicons name={playing ? 'volume-high' : 'pause'} size={18} color={ACCENT} />
         ) : (
           <Text style={styles.panelNumber}>{index + 1}</Text>
         )}
@@ -614,14 +621,16 @@ export default function ClipPlayerScreen() {
                 </Text>
               </View>
 
-              <TouchableOpacity style={styles.playButton} onPress={handlePlay} activeOpacity={0.85}>
-                <Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 4 }} />
+              <TouchableOpacity onPress={handlePlay} activeOpacity={0.85}>
+                <LinearGradient colors={BUTTON_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.playButton}>
+                  <Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 4 }} />
+                </LinearGradient>
               </TouchableOpacity>
             </TouchableOpacity>
           </Animated.View>
         ) : playerError ? (
           <View style={[styles.playerFallback, { height: playerH }]}>
-            <Ionicons name="logo-youtube" size={36} color={PLAY_RED} />
+            <Ionicons name="logo-youtube" size={36} color={YOUTUBE_RED} />
             <Text style={styles.fallbackTitle}>This set can't play inside WaveCue</Text>
             <Text style={styles.fallbackSub}>
               {playerError === 'embed_not_allowed'
@@ -671,7 +680,7 @@ export default function ClipPlayerScreen() {
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={styles.modeButton}
           >
-            <Ionicons name="shuffle" size={24} color={pb.shuffle ? PLAY_RED : '#8a8a96'} />
+            <Ionicons name="shuffle" size={24} color={pb.shuffle ? ACCENT : '#8a8a96'} />
             {pb.shuffle && <View style={styles.modeDot} />}
           </TouchableOpacity>
 
@@ -685,14 +694,14 @@ export default function ClipPlayerScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity onPress={handlePlayPause} activeOpacity={0.85}>
-            <View style={styles.playPauseCircle}>
+            <LinearGradient colors={BUTTON_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.playPauseCircle}>
               <Ionicons
                 name={playPauseIcon}
                 size={34}
                 color="#fff"
                 style={playPauseIcon === 'play' ? { marginLeft: 4 } : null}
               />
-            </View>
+            </LinearGradient>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -709,7 +718,7 @@ export default function ClipPlayerScreen() {
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={styles.modeButton}
           >
-            <Ionicons name="repeat" size={26} color={pb.repeatMode === 'off' ? '#8a8a96' : PLAY_RED} />
+            <Ionicons name="repeat" size={26} color={pb.repeatMode === 'off' ? '#8a8a96' : ACCENT} />
             {pb.repeatMode === 'one' && (
               <View style={styles.repeatOneBadge}>
                 <Text style={styles.repeatOneText}>1</Text>
@@ -808,7 +817,7 @@ export default function ClipPlayerScreen() {
                     <Ionicons
                       name={isCurrent && playing ? 'volume-high' : 'play-circle'}
                       size={22}
-                      color={isCurrent ? PLAY_RED : '#8a8a96'}
+                      color={isCurrent ? ACCENT : '#8a8a96'}
                     />
                     <View style={styles.setClipText}>
                       <Text style={[styles.setClipTitle, isCurrent && styles.setClipTitleActive]} numberOfLines={1}>
@@ -1037,7 +1046,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: PLAY_RED,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1072,7 +1081,7 @@ const styles = StyleSheet.create({
   fallbackSub: { color: '#8a8a96', fontSize: 13, marginTop: 4, textAlign: 'center' },
   fallbackButton: {
     marginTop: 14,
-    backgroundColor: PLAY_RED,
+    backgroundColor: NAVY,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
@@ -1112,7 +1121,7 @@ const styles = StyleSheet.create({
   setClipTitle: { color: '#d6d6de', fontSize: 14, fontWeight: '600' },
   setClipTitleActive: { color: '#fff' },
   setClipTime: { color: '#8a8a96', fontSize: 12, marginTop: 2 },
-  nowTag: { color: PLAY_RED, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginLeft: 8 },
+  nowTag: { color: ACCENT, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginLeft: 8 },
 
   playlistRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 },
   playlistRowButton: {
@@ -1170,7 +1179,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 6,
   },
-  // shuffle / loop: plain icons that turn red (with a dot underneath) when on
+  // shuffle / loop: plain icons that turn navy (with a dot underneath) when on
   modeButton: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   modeDot: {
     position: 'absolute',
@@ -1178,7 +1187,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: PLAY_RED,
+    backgroundColor: ACCENT,
   },
   repeatOneBadge: {
     position: 'absolute',
@@ -1187,7 +1196,7 @@ const styles = StyleSheet.create({
     minWidth: 13,
     height: 13,
     borderRadius: 7,
-    backgroundColor: PLAY_RED,
+    backgroundColor: NAVY_LIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1204,7 +1213,7 @@ const styles = StyleSheet.create({
     width: 70,
     height: 70,
     borderRadius: 35,
-    backgroundColor: PLAY_RED,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

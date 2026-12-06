@@ -37,9 +37,16 @@ import { confirmDeleteClip, deleteClipFromPlaylist } from '../services/playlistS
 import { currentClipOf, playKeyOf } from '../services/clipQueue';
 import { fetchVideoDurationSeconds } from '../services/youtube';
 import EditTimesPanel from '../components/EditTimesPanel';
+import ClipMenu from '../components/ClipMenu';
+import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
+import { Toast, useToast } from '../components/Toast';
+import { isSameMoment } from '../services/clipQueue';
+import { openYouTubeAt } from '../utils/openYouTubeAt';
 
 const BG = '#0e0e12';
 const YOUTUBE_RED = '#e62117'; // only for YouTube's own logo
+const STAR = '#ffd54a'; // a favorite's star (same as in playlists)
+const DANGER = '#e5484d'; // Delete in the ⋯ menu
 // WaveCue navy, the same as the clip cards and buttons elsewhere in the app: buttons get
 // the clip cards' gradient; icons and text that are "on" get the lighter navy used in dark
 // mode, which reads on this dark screen
@@ -170,7 +177,9 @@ function ClipHero({ clip, index, total, topInset, onEditTimes }) {
   const endSec = toSecondsMaybe(clip.end);
 
   return (
-    <ImageBackground source={backdrop} style={styles.heroFill} resizeMode="cover">
+    // imageStyle sizes the photo to the box: without it, a photo bundled with the app can fall
+    // back to its full original size (a zoomed-in corner), e.g. when a menu opens
+    <ImageBackground source={backdrop} style={styles.heroFill} imageStyle={styles.heroImage} resizeMode="cover">
       <LinearGradient
         colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(14,14,18,0.65)', BG]}
         locations={[0, 0.3, 0.72, 1]}
@@ -224,7 +233,7 @@ export default function ClipPlayerScreen() {
   const { width, height } = useWindowDimensions();
   const params = route.params ?? {};
 
-  const { playlists, removeClipFromPlaylist, updateClipTimes } = useAppContext();
+  const { playlists, removeClipFromPlaylist, updateClipTimes, setClipFavorite, addClipToPlaylist } = useAppContext();
 
   // Playback lives app-wide (context/ClipPlaybackContext.js) so it can continue in the
   // mini player after you leave this screen. `resume` = reopened from the mini player.
@@ -342,7 +351,14 @@ export default function ClipPlayerScreen() {
   const panelY = panelAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
 
   // ⋯ menu in the top-right corner (Delete clip)
-  const [menuOpen, setMenuOpen] = useState(false);
+  // the ⋯ menu (same as a playlist clip's ⋯ menu): where its button is, or null when closed
+  const [menuAnchor, setMenuAnchor] = useState(null);
+  const setMenuOpen = (open) => {
+    if (!open) setMenuAnchor(null);
+  };
+  const menuButtonRef = useRef(null);
+  const [addingClip, setAddingClip] = useState(null); // clip being added to a playlist
+  const { toast, showToast } = useToast();
 
   // ---------- Adjust Time ----------
   // Opens the start / end wheels under the clip. Nothing starts playing: if the clip is
@@ -587,6 +603,94 @@ export default function ClipPlayerScreen() {
       },
     });
   };
+
+  // ---------- ⋯ menu ----------
+  const openMenu = () => {
+    menuButtonRef.current?.measureInWindow((x, y, w, h) => setMenuAnchor({ top: y, bottom: y + h }));
+  };
+
+  // the clip as saved (a star or new times may have changed since this screen opened)
+  const savedClip =
+    playlists.flatMap((p) => p.clips ?? []).find((c) => c.id === currentClip.id) ?? currentClip;
+
+  const toggleFavorite = async () => {
+    try {
+      await setClipFavorite(savedClip, !savedClip.isFavorite);
+      showToast(savedClip.isFavorite ? 'Removed from favorites' : 'Added to favorites');
+    } catch (e) {
+      Alert.alert('Could not save favorite', e?.message ?? 'Please try again.');
+    }
+  };
+
+  // The playlist picker is a full sheet, so the video is paused first rather than covered
+  // while it plays
+  const startAddToPlaylist = () => {
+    if (playing) pb.pause();
+    setAddingClip(savedClip);
+  };
+  const addToPlaylist = async (name) => {
+    const clip = addingClip;
+    if (!clip) return;
+    const target = playlists.find((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (target?.clips?.some((c) => isSameMoment(c, clip))) {
+      Alert.alert('Already added', `This clip is already in "${target.name}".`);
+      return;
+    }
+    try {
+      await addClipToPlaylist(target?.name ?? name, clip);
+      setAddingClip(null);
+      showToast(`Added to ${target?.name ?? name}`);
+    } catch (e) {
+      Alert.alert('Could not add clip', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const addToQueue = () => {
+    pb.queueLast(savedClip);
+    showToast('Added to queue');
+  };
+
+  // the full set on YouTube, from the beginning
+  const goToSet = async () => {
+    pb.pause();
+    try {
+      await openYouTubeAt({ videoId: currentClip.videoId, start: 0 });
+    } catch (e) {
+      Alert.alert('Could not open YouTube', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const menuItems = [
+    {
+      key: 'favorite',
+      icon: savedClip.isFavorite ? 'star' : 'star-outline',
+      iconColor: savedClip.isFavorite ? STAR : undefined,
+      label: savedClip.isFavorite ? 'Remove Favorite' : 'Favorite',
+      onPress: toggleFavorite,
+    },
+    { key: 'playlist', icon: 'add-circle-outline', label: 'Add to Playlist', onPress: startAddToPlaylist },
+    ...(currentClip.id
+      ? [{ key: 'adjust', icon: 'time-outline', label: 'Adjust Time', onPress: () => handleEditTimes() }]
+      : []),
+    { key: 'queue', icon: 'list-outline', label: 'Add to Queue', divider: true, onPress: addToQueue },
+    {
+      key: 'set',
+      icon: 'logo-youtube',
+      label: 'Go to Set',
+      sub: currentClip.djSetTitle || undefined,
+      divider: true,
+      onPress: goToSet,
+    },
+    {
+      key: 'delete',
+      icon: 'trash-outline',
+      iconColor: DANGER,
+      label: 'Delete',
+      danger: true,
+      divider: true,
+      onPress: handleDelete,
+    },
+  ];
 
   // the times being tried, here and in the player
   const writeDraft = (next) => {
@@ -1051,8 +1155,10 @@ export default function ClipPlayerScreen() {
           </View>
         )}
         <TouchableOpacity
+          ref={menuButtonRef}
           style={styles.headerCircle}
-          onPress={() => setMenuOpen((o) => !o)}
+          onPress={openMenu}
+          accessibilityLabel="Clip options"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="ellipsis-vertical" size={18} color="#fff" />
@@ -1060,22 +1166,24 @@ export default function ClipPlayerScreen() {
       </View>
       )}
 
-      {/* ---------- ⋯ menu: tap anywhere else to close ---------- */}
-      {menuOpen && (
-        <>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => setMenuOpen(false)}
-          />
-          <View style={[styles.menu, { top: insets.top + 52 }]}>
-            <TouchableOpacity style={styles.menuItem} onPress={handleDelete} activeOpacity={0.7}>
-              <Ionicons name="trash-outline" size={18} color="#ff5a52" />
-              <Text style={styles.menuItemDanger}>Delete clip</Text>
-            </TouchableOpacity>
-          </View>
-        </>
+      {/* ---------- ⋯ menu: kept off the video (YouTube doesn't allow covering it) ---------- */}
+      {menuAnchor && (
+        <ClipMenu
+          anchor={menuAnchor}
+          obstacle={playerOpen && !playerError ? pb.slot : null}
+          items={menuItems}
+          onClose={() => setMenuAnchor(null)}
+        />
       )}
+
+      <PlaylistPickerSheet
+        visible={!!addingClip}
+        playlists={playlists}
+        onSelect={addToPlaylist}
+        onClose={() => setAddingClip(null)}
+      />
+
+      <Toast toast={toast} />
     </View>
   );
 }
@@ -1099,6 +1207,7 @@ const styles = StyleSheet.create({
 
   hero: { width: '100%', overflow: 'hidden', backgroundColor: BG },
   heroFill: { flex: 1, justifyContent: 'flex-end' },
+  heroImage: { width: '100%', height: '100%' },
   // top-right: "6 / 8" pill, then the ⋯ button (matches the back button's circle)
   headerRight: {
     position: 'absolute',

@@ -19,12 +19,14 @@ import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ClipMenu from '../components/ClipMenu';
+import { confirmDeleteClip } from '../services/playlistService';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
 import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
 
 const STAR = '#ffd54a';
+const DANGER = '#e5484d'; // Delete in the clip menu
 
 function norm(s) {
   return (s || '').trim().toLowerCase();
@@ -232,6 +234,16 @@ export default function PlaylistDetailScreen() {
       sub: clip.djSetTitle || undefined,
       divider: true,
       onPress: () => goToSet(clip),
+    },
+    {
+      key: 'delete',
+      icon: 'trash-outline',
+      iconColor: DANGER,
+      label: 'Delete',
+      danger: true,
+      divider: true,
+      // asks first, like the clip player's Delete (swiping the clip left also deletes)
+      onPress: () => confirmDeleteClip({ clip, playlistName, onConfirm: () => deleteClip(clip) }),
     },
   ];
 

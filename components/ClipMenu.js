@@ -23,7 +23,8 @@ const EDGE = 16; // gap between the menu and the screen edges
 
 // anchor:   the ⋯ button's { top, bottom } on the screen
 // obstacle: the mini player's { x, y, width, height }, or null
-// items:    [{ key, icon, iconColor?, label, sub?, divider?, onPress }]
+// items:    [{ key, icon, iconColor?, label, sub?, divider?, danger?, onPress }]
+//           danger: red label (e.g. Delete)
 //           (divider: draw a line above this item)
 export default function ClipMenu({ anchor, obstacle, items, onClose }) {
   const { colors } = useTheme();
@@ -102,7 +103,7 @@ export default function ClipMenu({ anchor, obstacle, items, onClose }) {
             >
               <Ionicons name={item.icon} size={21} color={item.iconColor ?? colors.primary} />
               <View style={styles.itemText}>
-                <Text style={styles.label} numberOfLines={1}>
+                <Text style={[styles.label, item.danger && styles.labelDanger]} numberOfLines={1}>
                   {item.label}
                 </Text>
                 {!!item.sub && (
@@ -144,5 +145,6 @@ const makeStyles = (c) => ({
   itemDivider: { borderTopWidth: 1, borderTopColor: c.border },
   itemText: { flex: 1, marginLeft: 14 },
   label: { color: c.text, fontSize: 16, fontWeight: '600' },
+  labelDanger: { color: '#e5484d' },
   sub: { color: c.textSecondary, fontSize: 13, marginTop: 2 },
 });

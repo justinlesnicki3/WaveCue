@@ -11,6 +11,8 @@
 //  - Rows are drawn on a drum: they tilt, shrink and fade the further they are from the
 //    middle row.
 //  - Tapping a row above or below the middle rolls to it.
+//  - A light tick vibration for each number the wheel passes while you're spinning it (not
+//    when it rolls by itself, e.g. End following Start). See services/haptics.js.
 //
 // A gesture-handler pan is used rather than a nested ScrollView: inside the scrolling clip
 // page, Android hands slow drags to the page instead of an inner ScrollView.
@@ -22,12 +24,14 @@ import Animated, {
   cancelAnimation,
   interpolate,
   runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { wheelTick } from '../services/haptics';
 
 const ITEM_H = 34; // height of one row
 const VISIBLE = 5; // rows showing; the middle one is the picked value
@@ -69,6 +73,16 @@ function WheelColumn({ count, value, onChange, label, compact }) {
   const maxOffset = useSharedValue((count - 1) * ITEM_H);
   const dragStart = useSharedValue(0);
   const busy = useSharedValue(false); // being dragged or still moving after a flick
+
+  // tick each time a new number reaches the middle while the person is spinning the wheel
+  useAnimatedReaction(
+    () => Math.round(offset.value / ITEM_H),
+    (row, previous) => {
+      if (previous === null || row === previous || !busy.value) return;
+      if (row < 0 || row > maxOffset.value / ITEM_H) return; // pulled past either end
+      runOnJS(wheelTick)();
+    }
+  );
 
   // latest props, for the JS-side callbacks
   const latest = useRef({ value, onChange });

@@ -12,6 +12,7 @@ import {
   BackHandler,
   Alert,
   Platform,
+  InteractionManager,
   useWindowDimensions,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
@@ -63,10 +64,10 @@ const PANEL_ROW_H = 64;
 // wheels slides up under it, over a blurred copy of the DJ photo
 // Opening: the panel glides up its own height and eases to a stop, while the photo fades
 // into its blur a little more slowly. Closing is quicker and runs it back.
-const EDIT_OPEN_MS = 460;
-const EDIT_BLUR_MS = 560;
+const EDIT_OPEN_MS = 560;
+const EDIT_BLUR_MS = 680;
 const EDIT_CLOSE_MS = 320;
-const EDIT_OPEN_EASING = Easing.bezier(0.22, 0.9, 0.3, 1); // gentle start, long soft landing
+const EDIT_OPEN_EASING = Easing.bezier(0.33, 1, 0.68, 1); // ease-out: steady glide, soft landing
 const EDIT_CLOSE_EASING = Easing.bezier(0.4, 0, 0.7, 0.2);
 const EDIT_BLUR_EASING = Easing.inOut(Easing.quad);
 const EDIT_VIDEO_TOP = 56; // below the safe area: room for the back button
@@ -353,6 +354,33 @@ export default function ClipPlayerScreen() {
   const editAnim = useRef(new Animated.Value(0)).current; // panel (and video) position
   const blurAnim = useRef(new Animated.Value(0)).current; // how far the photo has faded to blurred
   const [editPanelH, setEditPanelH] = useState(0); // measured, so it slides up its own height
+
+  // The blurred photo and the panel (two wheels = a few hundred animated rows) are built
+  // ahead of time, hidden, once the screen has settled. Building them at the moment of the
+  // tap made the opening slide choppy; this way opening only moves and fades, like closing.
+  const [editMounted, setEditMounted] = useState(false);
+  const canAdjust = !!currentClip?.id;
+  useEffect(() => {
+    if (!canAdjust || editMounted) return undefined;
+    const task = InteractionManager.runAfterInteractions(() => setEditMounted(true));
+    return () => task.cancel();
+  }, [canAdjust, editMounted]);
+
+  // the set's length (the wheels' limit), looked up ahead of time for the same reason
+  const clipVideoId = currentClip?.videoId;
+  useEffect(() => {
+    if (!editMounted || !clipVideoId) return undefined;
+    let alive = true;
+    setEditSetLength(null);
+    fetchVideoDurationSeconds(clipVideoId)
+      .then((sec) => {
+        if (alive && sec > 0) setEditSetLength(sec);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [editMounted, clipVideoId]);
   const editingRef = useRef(false);
   // how far the video moves up: from its spot under the photo (measured once it's showing;
   // estimated before that) to just below the back button
@@ -398,6 +426,7 @@ export default function ClipPlayerScreen() {
       setEditing(false);
       setEditSaving(false);
       setDraftState(null);
+      setEditOriginal(null);
     });
   }, [animateEdit, pb.setEditDraft]);
 
@@ -563,20 +592,19 @@ export default function ClipPlayerScreen() {
     if (editingRef.current) return;
     setMenuOpen(false);
     if (panelVisible) closePanel();
+    setEditMounted(true); // normally built already
     setEditOriginal({ start: startSec, end: endSec });
-    setEditSetLength(null);
-    fetchVideoDurationSeconds(currentClip.videoId)
-      .then((sec) => {
-        if (sec > 0) setEditSetLength(sec);
-      })
-      .catch(() => {});
     writeDraft({ start: startSec, end: endSec });
     editingRef.current = true;
     setEditing(true);
     animateEdit(1);
   };
 
-  const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end || 0);
+  const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end ?? endSec ?? 0);
+  // what the (possibly still hidden) panel shows: the times being tried, else the clip's own
+  const panelStart = draft?.start ?? startSec;
+  const panelEnd = draft?.end ?? endSec;
+  const panelOld = editOriginal ?? { start: startSec, end: endSec };
   // same rules as making a clip: if Start passes End, End follows; End stays after Start
   const changeDraftStart = (sec) => {
     const s = Math.max(0, Math.min(sec, editMax - 1));
@@ -897,8 +925,11 @@ export default function ClipPlayerScreen() {
       </View>
 
       {/* ---------- Edit times: blurred DJ photo behind the raised video, wheels below it ---------- */}
-      {editing && (
-        <Animated.View style={[styles.editBackdrop, { opacity: blurAnim }]}>
+      {editMounted && canAdjust && (
+        <Animated.View
+          pointerEvents={editing ? 'auto' : 'none'}
+          style={[styles.editBackdrop, { opacity: blurAnim }]}
+        >
           {/* the same photo in the same spot and size as the normal screen, just blurred,
               fading into the dark background the same way */}
           <View style={[styles.editPhoto, { height: height * (playerOpen ? 0.4 : 0.55) }]}>
@@ -933,8 +964,9 @@ export default function ClipPlayerScreen() {
           )}
         </Animated.View>
       )}
-      {editing && draft && editOriginal && (
+      {editMounted && canAdjust && (
         <Animated.View
+          pointerEvents={editing ? 'auto' : 'none'}
           style={[
             styles.editPanelWrap,
             {
@@ -953,18 +985,18 @@ export default function ClipPlayerScreen() {
           onLayout={(e) => setEditPanelH(e.nativeEvent.layout.height)}
         >
           <EditTimesPanel
-            start={draft.start}
-            end={draft.end}
-            oldStart={editOriginal.start}
-            oldEnd={editOriginal.end}
+            start={panelStart}
+            end={panelEnd}
+            oldStart={panelOld.start}
+            oldEnd={panelOld.end}
             max={editMax}
             setLength={editSetLength}
             onChangeStart={changeDraftStart}
             onChangeEnd={changeDraftEnd}
             canHear={inApp && editVideoMode}
             onPlay={inApp ? pb.play : undefined}
-            onHearStart={() => hearAt(draft.start)}
-            onHearEnd={() => hearAt(Math.max(draft.start, draft.end - 5))}
+            onHearStart={() => hearAt(panelStart)}
+            onHearEnd={() => hearAt(Math.max(panelStart, panelEnd - 5))}
             onSave={saveEditing}
             onCancel={stopEditing}
             saving={editSaving}

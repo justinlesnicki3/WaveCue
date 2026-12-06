@@ -17,6 +17,8 @@ export default function EditTimesPanel({
   setLength, // shown when known
   onChangeStart,
   onChangeEnd,
+  canHear, // the clip is playing: offer Hear start / Hear end
+  onPlay, // not playing yet: "Play to listen" starts it (only if the user taps it)
   onHearStart,
   onHearEnd,
   onSave,
@@ -46,10 +48,12 @@ export default function EditTimesPanel({
               <Text style={[styles.timeValue, start !== oldStart && styles.timeChanged]}>{formatClipTime(start)}</Text>
             </View>
             <TimeWheel compact value={start} max={max - 1} onChange={onChangeStart} />
-            <TouchableOpacity style={styles.hearButton} onPress={onHearStart} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-              <Ionicons name="play-back" size={13} color="#c9c9d4" />
-              <Text style={styles.hearText}>Hear start</Text>
-            </TouchableOpacity>
+            {canHear && (
+              <TouchableOpacity style={styles.hearButton} onPress={onHearStart} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                <Ionicons name="play-back" size={13} color="#c9c9d4" />
+                <Text style={styles.hearText}>Hear start</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <View style={styles.wheelCol}>
@@ -58,12 +62,21 @@ export default function EditTimesPanel({
               <Text style={[styles.timeValue, end !== oldEnd && styles.timeChanged]}>{formatClipTime(end)}</Text>
             </View>
             <TimeWheel compact value={end} max={max} onChange={onChangeEnd} />
-            <TouchableOpacity style={styles.hearButton} onPress={onHearEnd} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-              <Ionicons name="play-forward" size={13} color="#c9c9d4" />
-              <Text style={styles.hearText}>Hear end</Text>
-            </TouchableOpacity>
+            {canHear && (
+              <TouchableOpacity style={styles.hearButton} onPress={onHearEnd} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                <Ionicons name="play-forward" size={13} color="#c9c9d4" />
+                <Text style={styles.hearText}>Hear end</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
+
+        {!canHear && onPlay && (
+          <TouchableOpacity style={[styles.hearButton, styles.playToListen]} onPress={onPlay} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+            <Ionicons name="play" size={13} color="#c9c9d4" />
+            <Text style={styles.hearText}>Play to listen</Text>
+          </TouchableOpacity>
+        )}
 
         <Text style={styles.summary}>
           Clip length {formatClipTime(end - start)}
@@ -150,6 +163,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
+  playToListen: { marginTop: 12 },
   hearText: { color: '#c9c9d4', fontSize: 12, fontWeight: '600', marginLeft: 5 },
   summary: { color: '#8a8a96', fontSize: 12, textAlign: 'center', marginTop: 10 },
   footer: {

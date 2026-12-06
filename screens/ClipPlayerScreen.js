@@ -61,6 +61,7 @@ const PANEL_ROW_H = 64;
 // wheels slides up under it, over a blurred copy of the DJ photo
 const EDIT_MS = 320;
 const EDIT_VIDEO_TOP = 56; // below the safe area: room for the back button
+const EDIT_TITLE_H = 64; // the clip's title above the wheels when nothing is playing
 const FALLBACK_SET_SECONDS = 6 * 3600; // if the set's length can't be looked up
 
 // Every clip in the playlist, with the current one highlighted. Tapping a clip plays it.
@@ -329,10 +330,14 @@ export default function ClipPlayerScreen() {
   // ⋯ menu in the top-right corner (Delete clip)
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // ---------- Edit times, while the clip keeps playing ----------
-  // The times being tried are pb.editDraft (heard right away; the clip loops meanwhile).
-  // Save writes them to the clip; Cancel goes back to the old ones.
+  // ---------- Adjust Time ----------
+  // Opens the start / end wheels under the clip. Nothing starts playing: if the clip is
+  // already playing, the video slides up above the wheels and changes are heard right away
+  // (the clip loops meanwhile); if it isn't, the wheels come up with just the clip's title
+  // above them, and "Play to listen" starts it. Save writes the times; Cancel drops them.
+  // draft = { start, end } being tried; also handed to the player (pb.setEditDraft).
   const [editing, setEditing] = useState(false);
+  const [draft, setDraftState] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editOriginal, setEditOriginal] = useState(null); // { start, end } before editing
   const [editSetLength, setEditSetLength] = useState(null);
@@ -342,18 +347,20 @@ export default function ClipPlayerScreen() {
   // estimated before that) to just below the back button
   const videoY = pb.slot?.y ?? height * 0.4 + 16;
   const editShift = Math.min(0, insets.top + EDIT_VIDEO_TOP - videoY);
+  // the video is showing (so it moves up over the blurred photo); otherwise only the title does
+  const editVideoMode = playerOpen && !playerError;
 
   const animateEdit = useCallback(
     (to, done) => {
       const timing = { duration: EDIT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false };
       Animated.parallel([
         Animated.timing(editAnim, { toValue: to, ...timing }),
-        Animated.timing(pb.slotShift, { toValue: to ? editShift : 0, ...timing }),
+        Animated.timing(pb.slotShift, { toValue: to && editVideoMode ? editShift : 0, ...timing }),
       ]).start(({ finished }) => {
         if (finished) done?.();
       });
     },
-    [editAnim, pb.slotShift, editShift]
+    [editAnim, pb.slotShift, editShift, editVideoMode]
   );
 
   const stopEditing = useCallback(() => {
@@ -363,20 +370,21 @@ export default function ClipPlayerScreen() {
     animateEdit(0, () => {
       setEditing(false);
       setEditSaving(false);
+      setDraftState(null);
     });
   }, [animateEdit, pb.setEditDraft]);
 
-  // the video can appear after editing starts (Edit on a clip that wasn't playing yet):
-  // move it to the edit position once its real spot is known
+  // "Play to listen" while adjusting: once the video appears (and its spot is measured),
+  // move it up to the adjust position
   useEffect(() => {
     if (!editingRef.current) return;
     Animated.timing(pb.slotShift, {
-      toValue: editShift,
+      toValue: editVideoMode ? editShift : 0,
       duration: EDIT_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [editShift, pb.slotShift]);
+  }, [editShift, editVideoMode, pb.slotShift]);
 
   // the phone's Back button closes the edit panel (without saving)
   useEffect(() => {
@@ -411,6 +419,7 @@ export default function ClipPlayerScreen() {
         if (editingRef.current) {
           editingRef.current = false;
           pb.setEditDraft(null);
+          setDraftState(null);
           pb.slotShift.setValue(0);
           editAnim.setValue(0);
           setEditing(false);
@@ -515,8 +524,13 @@ export default function ClipPlayerScreen() {
     });
   };
 
-  // Adjust Time: slides the video up and the start / end wheels up under it. The clip keeps
-  // playing (starting it if needed) and loops, so changes can be heard as they're made.
+  // the times being tried, here and in the player
+  const writeDraft = (next) => {
+    setDraftState(next);
+    pb.setEditDraft(next ? { key: playKey, ...next } : null);
+  };
+
+  // Adjust Time (see above). Never starts playback by itself.
   const handleEditTimes = () => {
     if (editingRef.current) return;
     setMenuOpen(false);
@@ -528,24 +542,23 @@ export default function ClipPlayerScreen() {
         if (sec > 0) setEditSetLength(sec);
       })
       .catch(() => {});
-    pb.setEditDraft({ key: playKey, start: startSec, end: endSec });
+    writeDraft({ start: startSec, end: endSec });
     editingRef.current = true;
     setEditing(true);
-    if (inApp && !playerOpen) pb.play();
-    else if (inApp && ended) pb.replay();
     animateEdit(1);
   };
 
-  const draft = pb.editDraft;
   const editMax = Math.max(editSetLength || FALLBACK_SET_SECONDS, editOriginal?.end || 0);
   // same rules as making a clip: if Start passes End, End follows; End stays after Start
   const changeDraftStart = (sec) => {
     const s = Math.max(0, Math.min(sec, editMax - 1));
     const length = (editOriginal?.end ?? 30) - (editOriginal?.start ?? 0) || 30;
-    pb.setEditDraft((d) => (d ? { ...d, start: s, end: d.end > s ? d.end : Math.min(editMax, s + length) } : d));
+    if (!draft) return;
+    writeDraft({ start: s, end: draft.end > s ? draft.end : Math.min(editMax, s + length) });
   };
   const changeDraftEnd = (sec) => {
-    pb.setEditDraft((d) => (d ? { ...d, end: Math.max(d.start + 1, Math.min(sec, editMax)) } : d));
+    if (!draft) return;
+    writeDraft({ start: draft.start, end: Math.max(draft.start + 1, Math.min(sec, editMax)) });
   };
   const hearAt = (sec) => {
     pb.playerRef.current?.seekTo(sec, true);
@@ -570,7 +583,8 @@ export default function ClipPlayerScreen() {
     }
   };
 
-  const editPanelTop = insets.top + EDIT_VIDEO_TOP + playerH + 10;
+  // under the raised video, or (nothing playing) under the clip's title
+  const editPanelTop = insets.top + EDIT_VIDEO_TOP + (editVideoMode ? playerH + 10 : EDIT_TITLE_H);
   const editBackdrop = findDjForSetTitle(currentClip.djSetTitle)?.image ?? { uri: thumbnailUri };
 
   // Backup for videos that can't play inside the app
@@ -858,6 +872,18 @@ export default function ClipPlayerScreen() {
         <Animated.View style={[styles.editBackdrop, { height: editPanelTop + 24, opacity: editAnim }]}>
           <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
           <View style={[StyleSheet.absoluteFill, styles.editBackdropTint]} />
+          {!editVideoMode && (
+            <View style={[styles.editTitleBox, { top: insets.top + EDIT_VIDEO_TOP }]}>
+              <Text style={styles.editTitle} numberOfLines={1}>
+                {currentClip.title}
+              </Text>
+              {!!currentClip.djSetTitle && (
+                <Text style={styles.editSetTitle} numberOfLines={1}>
+                  {currentClip.djSetTitle}
+                </Text>
+              )}
+            </View>
+          )}
         </Animated.View>
       )}
       {editing && draft && editOriginal && (
@@ -879,6 +905,8 @@ export default function ClipPlayerScreen() {
             setLength={editSetLength}
             onChangeStart={changeDraftStart}
             onChangeEnd={changeDraftEnd}
+            canHear={inApp && editVideoMode}
+            onPlay={inApp ? pb.play : undefined}
             onHearStart={() => hearAt(draft.start)}
             onHearEnd={() => hearAt(Math.max(draft.start, draft.end - 5))}
             onSave={saveEditing}
@@ -1016,6 +1044,9 @@ const styles = StyleSheet.create({
   timeDivider: { color: '#aaa', marginLeft: 6 },
   editBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: BG },
   editBackdropTint: { backgroundColor: 'rgba(14,14,18,0.35)' },
+  editTitleBox: { position: 'absolute', left: 20, right: 20 },
+  editTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  editSetTitle: { color: '#d0d0da', fontSize: 13, marginTop: 3 },
   editPanelWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   editTimesButton: {
     flexDirection: 'row',

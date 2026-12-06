@@ -871,8 +871,16 @@ export default function ClipPlayerScreen() {
       {/* ---------- Edit times: blurred DJ photo behind the raised video, wheels below it ---------- */}
       {editing && (
         <Animated.View style={[styles.editBackdrop, { opacity: editAnim }]}>
-          <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
-          <View style={[StyleSheet.absoluteFill, styles.editBackdropTint]} />
+          {/* the same photo in the same spot and size as the normal screen, just blurred,
+              fading into the dark background the same way */}
+          <View style={[styles.editPhoto, { height: height * (playerOpen ? 0.4 : 0.55) }]}>
+            <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
+            <LinearGradient
+              colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(14,14,18,0.65)', BG]}
+              locations={[0, 0.3, 0.72, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
           {!editVideoMode && (
             <View style={[styles.editTitleBox, { top: insets.top + EDIT_VIDEO_TOP }]}>
               <Text style={styles.editTitle} numberOfLines={1}>
@@ -1043,9 +1051,9 @@ const styles = StyleSheet.create({
   },
   timeText: { color: '#fff', fontSize: 13, fontWeight: '600', marginLeft: 6 },
   timeDivider: { color: '#aaa', marginLeft: 6 },
-  // blurred DJ photo filling the whole screen behind the video and the panel
+  // covers the screen behind the video and the panel: blurred photo on top, dark below
   editBackdrop: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', backgroundColor: BG },
-  editBackdropTint: { backgroundColor: 'rgba(14,14,18,0.35)' },
+  editPhoto: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   editTitleBox: { position: 'absolute', left: 20, right: 20 },
   editTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
   editSetTitle: { color: '#d0d0da', fontSize: 13, marginTop: 3 },

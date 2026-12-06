@@ -878,9 +878,11 @@ export default function ClipPlayerScreen() {
           <View style={[styles.editPhoto, { height: height * (playerOpen ? 0.4 : 0.55) }]}>
             {/* iPhone: the photo as usual with the system blur over it (the Image blurRadius
                 shows a zoomed-in corner there). Android: blurRadius, which draws it right. */}
+            {/* sized explicitly: a photo bundled with the app otherwise keeps its full original
+                size (showing a zoomed-in corner), since absoluteFill only sets the edges */}
             <Image
               source={editBackdrop}
-              style={StyleSheet.absoluteFill}
+              style={styles.editPhotoImage}
               resizeMode="cover"
               blurRadius={Platform.OS === 'android' ? 16 : 0}
             />
@@ -1064,9 +1066,11 @@ const styles = StyleSheet.create({
   // covers the screen behind the video and the panel: blurred photo on top, dark below
   editBackdrop: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', backgroundColor: BG },
   editPhoto: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  editPhotoImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   editTitleBox: { position: 'absolute', left: 20, right: 20 },
-  editTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  editSetTitle: { color: '#d0d0da', fontSize: 13, marginTop: 3 },
+  // soft shadow so the title stays readable over light parts of the photo
+  editTitle: { color: '#fff', fontSize: 20, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
+  editSetTitle: { color: '#e4e4ec', fontSize: 13, marginTop: 3, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6 },
   editPanelWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   editTimesButton: {
     flexDirection: 'row',

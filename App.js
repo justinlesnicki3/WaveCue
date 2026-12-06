@@ -18,6 +18,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import ClipPlayerOverlay from './components/ClipPlayerOverlay';
 import { navigationRef } from './navigation/navigationRef';
 import NewSetAlertTaps from './components/NewSetAlertTaps';
+import SharedClipLinks from './components/SharedClipLinks';
 import SearchScreen from './screens/SearchScreen';
 import MyDJsScreen from './screens/MyDJsScreen';
 import NewSetsScreen from './screens/NewSetsScreen';
@@ -191,6 +192,8 @@ function AppInner() {
         {session && <ClipPlayerOverlay />}
         {/* tapping a "New set from ..." notification opens New Sets */}
         {session && <NewSetAlertTaps />}
+        {/* shared clip links (https://wavecueapp.com/c/...); signed out, they wait for sign-in */}
+        <SharedClipLinks signedIn={!!session} />
       </NavigationContainer>
     </ClipPlaybackProvider>
     </AppProvider>

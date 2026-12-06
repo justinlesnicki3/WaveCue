@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ClipMenu from '../components/ClipMenu';
 import { confirmDeleteClip } from '../services/playlistService';
+import { shareClip } from '../services/shareService';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
 import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
@@ -206,6 +207,18 @@ export default function PlaylistDetailScreen() {
       icon: 'add-circle-outline',
       label: 'Add to Playlist',
       onPress: () => setAddingClip(clip),
+    },
+    {
+      key: 'share',
+      icon: 'share-outline',
+      label: 'Share',
+      onPress: async () => {
+        try {
+          await shareClip(clip);
+        } catch (e) {
+          Alert.alert('Could not share', e?.message ?? 'Please try again.');
+        }
+      },
     },
     {
       key: 'adjust',

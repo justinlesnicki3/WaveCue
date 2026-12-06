@@ -42,6 +42,7 @@ import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
 import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
+import { shareClip } from '../services/shareService';
 
 const BG = '#0e0e12';
 const YOUTUBE_RED = '#e62117'; // only for YouTube's own logo
@@ -169,7 +170,8 @@ function formatTime(value) {
 // The top of the screen for one clip: DJ photo fading into the dark background, with the
 // clip's title, set and times over it
 // onEditTimes: shows an Adjust Time button next to the times (only on the clip that's showing)
-function ClipHero({ clip, index, total, topInset, onEditTimes }) {
+// onSaveShared: a clip someone shared (not in the library): "Save to My Clips" instead
+function ClipHero({ clip, index, total, topInset, onEditTimes, onSaveShared }) {
   const thumbnailUri = `https://img.youtube.com/vi/${clip.videoId}/hqdefault.jpg`;
   const dj = findDjForSetTitle(clip.djSetTitle);
   const backdrop = dj?.image ?? { uri: thumbnailUri };
@@ -207,6 +209,18 @@ function ClipHero({ clip, index, total, topInset, onEditTimes }) {
             <Text style={styles.timeDivider}>·</Text>
             <Text style={styles.timeText}>{clipDurationLabel(startSec, endSec)}</Text>
           </View>
+          {onSaveShared && (
+            <TouchableOpacity
+              style={styles.editTimesButton}
+              onPress={onSaveShared}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Save to My Clips"
+            >
+              <Ionicons name="add-circle-outline" size={14} color="#fff" />
+              <Text style={styles.editTimesText}>Save to My Clips</Text>
+            </TouchableOpacity>
+          )}
           {onEditTimes && (
             <TouchableOpacity
               style={styles.editTimesButton}
@@ -639,7 +653,7 @@ export default function ClipPlayerScreen() {
     try {
       await addClipToPlaylist(target?.name ?? name, clip);
       setAddingClip(null);
-      showToast(`Added to ${target?.name ?? name}`);
+      showToast(`${clip.id ? 'Added' : 'Saved'} to ${target?.name ?? name}`);
     } catch (e) {
       Alert.alert('Could not add clip', e?.message ?? 'Please try again.');
     }
@@ -660,7 +674,31 @@ export default function ClipPlayerScreen() {
     }
   };
 
-  const menuItems = [
+  const handleShare = async () => {
+    try {
+      await shareClip(savedClip);
+    } catch (e) {
+      Alert.alert('Could not share', e?.message ?? 'Please try again.');
+    }
+  };
+  const shareItem = { key: 'share', icon: 'share-outline', label: 'Share', onPress: handleShare };
+
+  // a clip someone shared isn't in the library: save, queue, open the set, or pass it on
+  const sharedMenuItems = [
+    { key: 'save', icon: 'add-circle-outline', label: 'Save to My Clips', onPress: startAddToPlaylist },
+    shareItem,
+    { key: 'queue', icon: 'list-outline', label: 'Add to Queue', divider: true, onPress: addToQueue },
+    {
+      key: 'set',
+      icon: 'logo-youtube',
+      label: 'Go to Set',
+      sub: currentClip.djSetTitle || undefined,
+      divider: true,
+      onPress: goToSet,
+    },
+  ];
+
+  const menuItems = !currentClip.id ? sharedMenuItems : [
     {
       key: 'favorite',
       icon: savedClip.isFavorite ? 'star' : 'star-outline',
@@ -669,6 +707,7 @@ export default function ClipPlayerScreen() {
       onPress: toggleFavorite,
     },
     { key: 'playlist', icon: 'add-circle-outline', label: 'Add to Playlist', onPress: startAddToPlaylist },
+    shareItem,
     ...(currentClip.id
       ? [{ key: 'adjust', icon: 'time-outline', label: 'Adjust Time', onPress: () => handleEditTimes() }]
       : []),
@@ -805,6 +844,7 @@ export default function ClipPlayerScreen() {
             total={clips.length}
             topInset={insets.top}
             onEditTimes={currentClip.id ? handleEditTimes : undefined}
+            onSaveShared={currentClip.id ? undefined : startAddToPlaylist}
           />
         </Animated.View>
       </View>

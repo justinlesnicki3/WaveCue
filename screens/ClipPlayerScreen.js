@@ -11,8 +11,10 @@ import {
   FlatList,
   BackHandler,
   Alert,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { CLIP_PLAYBACK } from '../config/playback';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -874,7 +876,15 @@ export default function ClipPlayerScreen() {
           {/* the same photo in the same spot and size as the normal screen, just blurred,
               fading into the dark background the same way */}
           <View style={[styles.editPhoto, { height: height * (playerOpen ? 0.4 : 0.55) }]}>
-            <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
+            {/* iPhone: the photo as usual with the system blur over it (the Image blurRadius
+                shows a zoomed-in corner there). Android: blurRadius, which draws it right. */}
+            <Image
+              source={editBackdrop}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              blurRadius={Platform.OS === 'android' ? 16 : 0}
+            />
+            {Platform.OS === 'ios' && <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />}
             <LinearGradient
               colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(14,14,18,0.65)', BG]}
               locations={[0, 0.3, 0.72, 1]}

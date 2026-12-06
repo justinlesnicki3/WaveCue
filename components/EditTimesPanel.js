@@ -5,6 +5,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { GestureDetector } from 'react-native-gesture-handler';
 import TimeWheel from './TimeWheel';
 import { formatClipTime } from '../services/clipService';
 
@@ -25,18 +26,24 @@ export default function EditTimesPanel({
   onCancel,
   saving,
   bottomInset,
+  dragGesture, // drag the top bar / header down to close (set up by the clip screen)
 }) {
   const changed = start !== oldStart || end !== oldEnd;
 
   return (
     <View style={styles.panel}>
-      <View style={styles.handle} />
-      <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>Adjust Time</Text>
-        <Text style={styles.was}>
-          was {formatClipTime(oldStart)} – {formatClipTime(oldEnd)}
-        </Text>
-      </View>
+      {/* the grab area: the little bar and the header row */}
+      <MaybeGesture gesture={dragGesture}>
+        <View style={styles.grabArea} collapsable={false}>
+          <View style={styles.handle} />
+          <View style={styles.headerRow}>
+            <Text style={styles.headerTitle}>Adjust Time</Text>
+            <Text style={styles.was}>
+              was {formatClipTime(oldStart)} – {formatClipTime(oldEnd)}
+            </Text>
+          </View>
+        </View>
+      </MaybeGesture>
 
       {/* The wheels catch up/down drags, so on a short screen this scrolls from around them;
           Save / Cancel stay pinned below */}
@@ -108,6 +115,10 @@ export default function EditTimesPanel({
   );
 }
 
+function MaybeGesture({ gesture, children }) {
+  return gesture ? <GestureDetector gesture={gesture}>{children}</GestureDetector> : children;
+}
+
 const NAVY = '#33498e'; // WaveCue navy, like the clip cards and buttons elsewhere
 const ACCENT = '#8fa3f0'; // lighter navy for text on this dark panel
 
@@ -121,6 +132,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: '#2c2c36',
   },
+  grabArea: { paddingTop: 2 },
   handle: {
     alignSelf: 'center',
     width: 40,

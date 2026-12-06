@@ -16,6 +16,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { Gesture } from 'react-native-gesture-handler';
 import { CLIP_PLAYBACK } from '../config/playback';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -70,6 +71,9 @@ const EDIT_CLOSE_MS = 320;
 const EDIT_OPEN_EASING = Easing.bezier(0.33, 1, 0.68, 1); // ease-out: steady glide, soft landing
 const EDIT_CLOSE_EASING = Easing.bezier(0.4, 0, 0.7, 0.2);
 const EDIT_BLUR_EASING = Easing.inOut(Easing.quad);
+// Dragging the panel's top bar down closes it past this share of its height, or on a flick
+const EDIT_DISMISS_FRACTION = 0.3;
+const EDIT_DISMISS_VELOCITY = 550; // points per second
 const EDIT_VIDEO_TOP = 56; // below the safe area: room for the back button
 const EDIT_TITLE_H = 64; // the clip's title above the wheels when nothing is playing
 const FALLBACK_SET_SECONDS = 6 * 3600; // if the set's length can't be looked up
@@ -354,6 +358,7 @@ export default function ClipPlayerScreen() {
   const editAnim = useRef(new Animated.Value(0)).current; // panel (and video) position
   const blurAnim = useRef(new Animated.Value(0)).current; // how far the photo has faded to blurred
   const [editPanelH, setEditPanelH] = useState(0); // measured, so it slides up its own height
+  const dragY = useRef(new Animated.Value(0)).current; // how far the panel is pulled down
 
   // The blurred photo and the panel (two wheels = a few hundred animated rows) are built
   // ahead of time, hidden, once the screen has settled. Building them at the moment of the
@@ -427,6 +432,7 @@ export default function ClipPlayerScreen() {
       setEditSaving(false);
       setDraftState(null);
       setEditOriginal(null);
+      dragY.setValue(0);
     });
   }, [animateEdit, pb.setEditDraft]);
 
@@ -479,6 +485,7 @@ export default function ClipPlayerScreen() {
           pb.slotShift.setValue(0);
           editAnim.setValue(0);
           blurAnim.setValue(0);
+          dragY.setValue(0);
           setEditing(false);
           setEditSaving(false);
         }
@@ -620,6 +627,28 @@ export default function ClipPlayerScreen() {
     pb.playerRef.current?.seekTo(sec, true);
     pb.play();
   };
+
+  // Drag the panel's top bar down: it follows the finger (and the photo un-blurs as it goes);
+  // let go far enough down, or flick, and it closes like Cancel; otherwise it springs back
+  const panelDrag = Gesture.Pan()
+    .runOnJS(true)
+    .enabled(editing && !editSaving)
+    .activeOffsetY([-6, 6])
+    .failOffsetX([-24, 24])
+    .onUpdate((e) => dragY.setValue(Math.max(0, e.translationY)))
+    .onEnd((e) => {
+      const panelHeight = editPanelH || 400;
+      if (e.translationY > panelHeight * EDIT_DISMISS_FRACTION || e.velocityY > EDIT_DISMISS_VELOCITY) {
+        stopEditing();
+      } else {
+        Animated.spring(dragY, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 3 }).start();
+      }
+    });
+  const dragFade = dragY.interpolate({
+    inputRange: [0, editPanelH || 400],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
   const saveEditing = async () => {
     if (!draft || !editOriginal) return;
@@ -928,7 +957,7 @@ export default function ClipPlayerScreen() {
       {editMounted && canAdjust && (
         <Animated.View
           pointerEvents={editing ? 'auto' : 'none'}
-          style={[styles.editBackdrop, { opacity: blurAnim }]}
+          style={[styles.editBackdrop, { opacity: Animated.multiply(blurAnim, dragFade) }]}
         >
           {/* the same photo in the same spot and size as the normal screen, just blurred,
               fading into the dark background the same way */}
@@ -974,10 +1003,13 @@ export default function ClipPlayerScreen() {
               // slides up its own height (before it's measured, far enough to start out of sight)
               transform: [
                 {
-                  translateY: editAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [editPanelH ? editPanelH + 24 : height, 0],
-                  }),
+                  translateY: Animated.add(
+                    editAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [editPanelH ? editPanelH + 24 : height, 0],
+                    }),
+                    dragY
+                  ),
                 },
               ],
             },
@@ -1001,6 +1033,7 @@ export default function ClipPlayerScreen() {
             onCancel={stopEditing}
             saving={editSaving}
             bottomInset={insets.bottom}
+            dragGesture={panelDrag}
           />
         </Animated.View>
       )}

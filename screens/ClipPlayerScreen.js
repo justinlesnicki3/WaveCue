@@ -61,7 +61,14 @@ const PANEL_ROW_H = 64;
 
 // Edit times: the video slides up (to just under the back button) and the panel with the
 // wheels slides up under it, over a blurred copy of the DJ photo
-const EDIT_MS = 320;
+// Opening: the panel glides up its own height and eases to a stop, while the photo fades
+// into its blur a little more slowly. Closing is quicker and runs it back.
+const EDIT_OPEN_MS = 460;
+const EDIT_BLUR_MS = 560;
+const EDIT_CLOSE_MS = 320;
+const EDIT_OPEN_EASING = Easing.bezier(0.22, 0.9, 0.3, 1); // gentle start, long soft landing
+const EDIT_CLOSE_EASING = Easing.bezier(0.4, 0, 0.7, 0.2);
+const EDIT_BLUR_EASING = Easing.inOut(Easing.quad);
 const EDIT_VIDEO_TOP = 56; // below the safe area: room for the back button
 const EDIT_TITLE_H = 64; // the clip's title above the wheels when nothing is playing
 const FALLBACK_SET_SECONDS = 6 * 3600; // if the set's length can't be looked up
@@ -343,7 +350,9 @@ export default function ClipPlayerScreen() {
   const [editSaving, setEditSaving] = useState(false);
   const [editOriginal, setEditOriginal] = useState(null); // { start, end } before editing
   const [editSetLength, setEditSetLength] = useState(null);
-  const editAnim = useRef(new Animated.Value(0)).current;
+  const editAnim = useRef(new Animated.Value(0)).current; // panel (and video) position
+  const blurAnim = useRef(new Animated.Value(0)).current; // how far the photo has faded to blurred
+  const [editPanelH, setEditPanelH] = useState(0); // measured, so it slides up its own height
   const editingRef = useRef(false);
   // how far the video moves up: from its spot under the photo (measured once it's showing;
   // estimated before that) to just below the back button
@@ -354,15 +363,31 @@ export default function ClipPlayerScreen() {
 
   const animateEdit = useCallback(
     (to, done) => {
-      const timing = { duration: EDIT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+      const opening = !!to;
+      const move = {
+        duration: opening ? EDIT_OPEN_MS : EDIT_CLOSE_MS,
+        easing: opening ? EDIT_OPEN_EASING : EDIT_CLOSE_EASING,
+      };
       Animated.parallel([
-        Animated.timing(editAnim, { toValue: to, ...timing }),
-        Animated.timing(pb.slotShift, { toValue: to && editVideoMode ? editShift : 0, ...timing }),
+        // panel and blur run on the native side, so they stay smooth even when JS is busy
+        Animated.timing(editAnim, { toValue: to, ...move, useNativeDriver: true }),
+        // the video's shift is shared with the mini player's (JS-driven) drag, so it stays JS
+        Animated.timing(pb.slotShift, {
+          toValue: opening && editVideoMode ? editShift : 0,
+          ...move,
+          useNativeDriver: false,
+        }),
+        Animated.timing(blurAnim, {
+          toValue: to,
+          duration: opening ? EDIT_BLUR_MS : EDIT_CLOSE_MS,
+          easing: EDIT_BLUR_EASING,
+          useNativeDriver: true,
+        }),
       ]).start(({ finished }) => {
         if (finished) done?.();
       });
     },
-    [editAnim, pb.slotShift, editShift, editVideoMode]
+    [editAnim, blurAnim, pb.slotShift, editShift, editVideoMode]
   );
 
   const stopEditing = useCallback(() => {
@@ -382,8 +407,8 @@ export default function ClipPlayerScreen() {
     if (!editingRef.current) return;
     Animated.timing(pb.slotShift, {
       toValue: editVideoMode ? editShift : 0,
-      duration: EDIT_MS,
-      easing: Easing.out(Easing.cubic),
+      duration: EDIT_OPEN_MS,
+      easing: EDIT_OPEN_EASING,
       useNativeDriver: false,
     }).start();
   }, [editShift, editVideoMode, pb.slotShift]);
@@ -424,11 +449,12 @@ export default function ClipPlayerScreen() {
           setDraftState(null);
           pb.slotShift.setValue(0);
           editAnim.setValue(0);
+          blurAnim.setValue(0);
           setEditing(false);
           setEditSaving(false);
         }
       };
-    }, [measureSlot, navigation, pb.setSlot, pb.setEditDraft, pb.slotShift, editAnim])
+    }, [measureSlot, navigation, pb.setSlot, pb.setEditDraft, pb.slotShift, editAnim, blurAnim])
   );
 
   const backButton = (
@@ -872,7 +898,7 @@ export default function ClipPlayerScreen() {
 
       {/* ---------- Edit times: blurred DJ photo behind the raised video, wheels below it ---------- */}
       {editing && (
-        <Animated.View style={[styles.editBackdrop, { opacity: editAnim }]}>
+        <Animated.View style={[styles.editBackdrop, { opacity: blurAnim }]}>
           {/* the same photo in the same spot and size as the normal screen, just blurred,
               fading into the dark background the same way */}
           <View style={[styles.editPhoto, { height: height * (playerOpen ? 0.4 : 0.55) }]}>
@@ -913,9 +939,18 @@ export default function ClipPlayerScreen() {
             styles.editPanelWrap,
             {
               maxHeight: height - editPanelMinTop,
-              transform: [{ translateY: editAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
+              // slides up its own height (before it's measured, far enough to start out of sight)
+              transform: [
+                {
+                  translateY: editAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [editPanelH ? editPanelH + 24 : height, 0],
+                  }),
+                },
+              ],
             },
           ]}
+          onLayout={(e) => setEditPanelH(e.nativeEvent.layout.height)}
         >
           <EditTimesPanel
             start={draft.start}

@@ -1,0 +1,20 @@
+# wavecueapp.com on Netlify. In Netlify: base directory = website (this folder).
+# - public/: plain files (home page, icon, the Apple link file under .well-known/)
+# - netlify/functions/clip.mjs: the page for a shared clip link, /c/<code>
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+# www.wavecueapp.com -> wavecueapp.com
+[[redirects]]
+  from = "https://www.wavecueapp.com/*"
+  to = "https://wavecueapp.com/:splat"
+  status = 301
+  force = true
+
+# Apple fetches this file to learn that wavecueapp.com/c/... links open the WaveCue app.
+# It must be served as JSON (it has no .json extension) and never redirected.
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"

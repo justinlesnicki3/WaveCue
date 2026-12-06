@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["QKDA7787TN.com.justinlesn.wavecue"],
+        "components": [{ "/": "/c/*", "comment": "shared clip links" }]
+      }
+    ]
+  }
+}

@@ -112,8 +112,9 @@ const NAVY = '#33498e'; // WaveCue navy, like the clip cards and buttons elsewhe
 const ACCENT = '#8fa3f0'; // lighter navy for text on this dark panel
 
 const styles = StyleSheet.create({
+  // only as tall as its content (the screen caps it; then the middle scrolls)
   panel: {
-    flex: 1,
+    flexShrink: 1,
     backgroundColor: '#16161c',
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
   was: { color: '#8a8a96', fontSize: 12, fontVariant: ['tabular-nums'] },
-  scroll: { flex: 1 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 8 },
   wheelsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   wheelCol: { flex: 1, marginHorizontal: 4 },

@@ -583,8 +583,9 @@ export default function ClipPlayerScreen() {
     }
   };
 
-  // under the raised video, or (nothing playing) under the clip's title
-  const editPanelTop = insets.top + EDIT_VIDEO_TOP + (editVideoMode ? playerH + 10 : EDIT_TITLE_H);
+  // The panel sits at the bottom, only as tall as it needs. It can grow up to just under the
+  // raised video (or, with nothing playing, the clip's title), and scrolls past that.
+  const editPanelMinTop = insets.top + EDIT_VIDEO_TOP + (editVideoMode ? playerH + 10 : EDIT_TITLE_H);
   const editBackdrop = findDjForSetTitle(currentClip.djSetTitle)?.image ?? { uri: thumbnailUri };
 
   // Backup for videos that can't play inside the app
@@ -869,7 +870,7 @@ export default function ClipPlayerScreen() {
 
       {/* ---------- Edit times: blurred DJ photo behind the raised video, wheels below it ---------- */}
       {editing && (
-        <Animated.View style={[styles.editBackdrop, { height: editPanelTop + 24, opacity: editAnim }]}>
+        <Animated.View style={[styles.editBackdrop, { opacity: editAnim }]}>
           <Image source={editBackdrop} style={StyleSheet.absoluteFill} blurRadius={16} resizeMode="cover" />
           <View style={[StyleSheet.absoluteFill, styles.editBackdropTint]} />
           {!editVideoMode && (
@@ -891,7 +892,7 @@ export default function ClipPlayerScreen() {
           style={[
             styles.editPanelWrap,
             {
-              top: editPanelTop,
+              maxHeight: height - editPanelMinTop,
               transform: [{ translateY: editAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
             },
           ]}
@@ -1042,7 +1043,8 @@ const styles = StyleSheet.create({
   },
   timeText: { color: '#fff', fontSize: 13, fontWeight: '600', marginLeft: 6 },
   timeDivider: { color: '#aaa', marginLeft: 6 },
-  editBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: BG },
+  // blurred DJ photo filling the whole screen behind the video and the panel
+  editBackdrop: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', backgroundColor: BG },
   editBackdropTint: { backgroundColor: 'rgba(14,14,18,0.35)' },
   editTitleBox: { position: 'absolute', left: 20, right: 20 },
   editTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },

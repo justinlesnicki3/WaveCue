@@ -44,6 +44,8 @@ function ClipScreen() {
   const [clipTitle, setClipTitle] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [showPlaylistSheet, setShowPlaylistSheet] = useState(false);
+  // finger on a time wheel: the page doesn't scroll (only the digits do)
+  const [wheelTouched, setWheelTouched] = useState(false);
 
   //control smooth fade in/fade out animations
   const formOpacity = useRef(new Animated.Value(0)).current;
@@ -179,6 +181,7 @@ function ClipScreen() {
           catch up/down drags, so the page scrolls from the parts around them; Save / Cancel
           are pinned below the page so they're always reachable. */}
       <ScrollView
+        scrollEnabled={!wheelTouched}
         ref={scrollRef}
         style={styles.container}
         contentContainerStyle={{ paddingBottom: 24 }}
@@ -227,13 +230,13 @@ function ClipScreen() {
               <Text style={styles.label}>Start Time</Text>
               <Text style={styles.timeValue}>{formatClipTime(start)}</Text>
             </View>
-            <TimeWheel value={start} max={maxTime - 1} onChange={changeStart} />
+            <TimeWheel value={start} max={maxTime - 1} onChange={changeStart} onTouchActive={setWheelTouched} />
 
             <View style={styles.timeHeader}>
               <Text style={styles.label}>End Time</Text>
               <Text style={styles.timeValue}>{formatClipTime(end)}</Text>
             </View>
-            <TimeWheel value={end} max={maxTime} onChange={changeEnd} />
+            <TimeWheel value={end} max={maxTime} onChange={changeEnd} onTouchActive={setWheelTouched} />
 
             <Text style={styles.timeSummary}>
               Clip length {formatClipTime(end - start)}

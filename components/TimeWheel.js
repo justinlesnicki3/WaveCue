@@ -188,7 +188,9 @@ function WheelColumn({ count, value, onChange, label, compact }) {
 }
 
 // compact: narrower columns, so two wheels fit side by side (the clip player's edit panel)
-export default function TimeWheel({ value, max, onChange, compact = false }) {
+// onTouchActive(true/false): a finger is down anywhere on the wheel's box / lifted. Screens
+// turn off their page scrolling meanwhile, so the box only ever spins the digits.
+export default function TimeWheel({ value, max, onChange, compact = false, onTouchActive }) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const showHours = max >= 3600;
@@ -205,7 +207,12 @@ export default function TimeWheel({ value, max, onChange, compact = false }) {
   );
 
   return (
-    <View style={[styles.wheel, compact && styles.wheelCompact]}>
+    <View
+      style={[styles.wheel, compact && styles.wheelCompact]}
+      onTouchStart={onTouchActive ? () => onTouchActive(true) : undefined}
+      onTouchEnd={onTouchActive ? () => onTouchActive(false) : undefined}
+      onTouchCancel={onTouchActive ? () => onTouchActive(false) : undefined}
+    >
       {/* band behind the middle row */}
       <View pointerEvents="none" style={[styles.band, compact && styles.bandCompact]} />
       {showHours && (

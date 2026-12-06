@@ -2,7 +2,7 @@
 // The clip player's "Adjust Time" panel: start and end wheels side by side, used while the clip
 // keeps playing. The clip screen slides it up under the video (never over it: YouTube
 // doesn't allow covering its player). Changes are heard right away; Save keeps them.
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -29,6 +29,8 @@ export default function EditTimesPanel({
   dragGesture, // drag the top bar / header down to close (set up by the clip screen)
 }) {
   const changed = start !== oldStart || end !== oldEnd;
+  // finger on a time wheel: the panel doesn't scroll (only the digits do)
+  const [wheelTouched, setWheelTouched] = useState(false);
 
   return (
     <View style={styles.panel}>
@@ -47,14 +49,14 @@ export default function EditTimesPanel({
 
       {/* The wheels catch up/down drags, so on a short screen this scrolls from around them;
           Save / Cancel stay pinned below */}
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
+      <ScrollView scrollEnabled={!wheelTouched} style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
         <View style={styles.wheelsRow}>
           <View style={styles.wheelCol}>
             <View style={styles.timeHeader}>
               <Text style={styles.label}>Start</Text>
               <Text style={[styles.timeValue, start !== oldStart && styles.timeChanged]}>{formatClipTime(start)}</Text>
             </View>
-            <TimeWheel compact value={start} max={max - 1} onChange={onChangeStart} />
+            <TimeWheel compact value={start} max={max - 1} onChange={onChangeStart} onTouchActive={setWheelTouched} />
             {canHear && (
               <TouchableOpacity style={styles.hearButton} onPress={onHearStart} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
                 <Ionicons name="play-back" size={13} color="#c9c9d4" />
@@ -68,7 +70,7 @@ export default function EditTimesPanel({
               <Text style={styles.label}>End</Text>
               <Text style={[styles.timeValue, end !== oldEnd && styles.timeChanged]}>{formatClipTime(end)}</Text>
             </View>
-            <TimeWheel compact value={end} max={max} onChange={onChangeEnd} />
+            <TimeWheel compact value={end} max={max} onChange={onChangeEnd} onTouchActive={setWheelTouched} />
             {canHear && (
               <TouchableOpacity style={styles.hearButton} onPress={onHearEnd} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
                 <Ionicons name="play-forward" size={13} color="#c9c9d4" />

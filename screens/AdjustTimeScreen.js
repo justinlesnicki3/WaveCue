@@ -31,6 +31,8 @@ export default function AdjustTimeScreen() {
   const [end, setEnd] = useState(oldEnd);
   const [setLength, setSetLength] = useState(null);
   const [saving, setSaving] = useState(false);
+  // finger on a time wheel: the page doesn't scroll (only the digits do)
+  const [wheelTouched, setWheelTouched] = useState(false);
   // never cut off a clip that's already saved, even if the length lookup comes back short
   const maxTime = Math.max(setLength || FALLBACK_MAX_SECONDS, oldEnd);
 
@@ -103,7 +105,7 @@ export default function AdjustTimeScreen() {
       </View>
 
       {/* the wheels catch up/down drags, so the page scrolls from the parts around them */}
-      <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView scrollEnabled={!wheelTouched} style={styles.page} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <Text style={styles.clipTitle} numberOfLines={2}>
           {clip.title}
         </Text>
@@ -120,13 +122,13 @@ export default function AdjustTimeScreen() {
           <Text style={styles.label}>Start Time</Text>
           <Text style={[styles.timeValue, start !== oldStart && styles.timeChanged]}>{formatClipTime(start)}</Text>
         </View>
-        <TimeWheel value={start} max={maxTime - 1} onChange={changeStart} />
+        <TimeWheel value={start} max={maxTime - 1} onChange={changeStart} onTouchActive={setWheelTouched} />
 
         <View style={styles.timeHeader}>
           <Text style={styles.label}>End Time</Text>
           <Text style={[styles.timeValue, end !== oldEnd && styles.timeChanged]}>{formatClipTime(end)}</Text>
         </View>
-        <TimeWheel value={end} max={maxTime} onChange={changeEnd} />
+        <TimeWheel value={end} max={maxTime} onChange={changeEnd} onTouchActive={setWheelTouched} />
 
         <Text style={styles.summary}>
           Clip length {formatClipTime(end - start)}

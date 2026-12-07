@@ -42,6 +42,40 @@ async function loadClip(code) {
   return Array.isArray(rows) ? rows[0] ?? null : null;
 }
 
+// "Open in WaveCue" uses the app's own link (wavecue://c/<code>). The browsers inside
+// Snapchat, Instagram, TikTok, Facebook etc. silently block those, so the button did
+// nothing there. In those browsers the tap shows how to open the page in Safari / Chrome
+// instead (from there the link opens the app). Anywhere else, if the app didn't open
+// (not installed), the tap says so instead of doing nothing.
+const OPEN_SCRIPT = `
+(function () {
+  var btn = document.getElementById('open');
+  var help = document.getElementById('help');
+  if (!btn || !help) return;
+  var ua = navigator.userAgent || '';
+  var inApp = /Snapchat|Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Twitter|LinkedInApp|Pinterest/i.test(ua);
+  var android = /Android/i.test(ua);
+  var appName = /Snapchat/i.test(ua) ? 'Snapchat' : /Instagram/i.test(ua) ? 'Instagram' : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'TikTok' : 'This app';
+  function show(text) { help.textContent = text; help.hidden = false; }
+  btn.addEventListener('click', function (e) {
+    if (inApp) {
+      e.preventDefault();
+      show(appName + " can't open WaveCue from here. Tap \u2022\u2022\u2022 at the top and choose Open in " +
+        (android ? 'Chrome' : 'Safari') + ' (or Open in Browser), then tap Open in WaveCue again.');
+      return;
+    }
+    var left = false;
+    function gone() { left = true; }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) gone(); }, { once: true });
+    window.addEventListener('pagehide', gone, { once: true });
+    window.addEventListener('blur', gone, { once: true });
+    setTimeout(function () {
+      if (!left && !document.hidden) show("WaveCue didn't open. It may not be on this phone yet. You can still watch the clip on YouTube.");
+    }, 1800);
+  });
+})();
+`;
+
 function page({ title, description, image, url, body, status = 200 }) {
   const html = `<!doctype html>
 <html lang="en">
@@ -75,6 +109,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
   a.btn { display: block; text-align: center; text-decoration: none; padding: 14px; border-radius: 12px; font-weight: 700; font-size: 16px; }
   .primary { background: linear-gradient(135deg, #33498e, #5a74e0); color: #fff; }
   .secondary { background: #1b1b22; color: #fff; border: 1px solid #2c2c36; }
+  .help { color: #e6e6ee; background: #1b1b22; border: 1px solid #2c2c36; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin: 12px 0 0; }
   .note { color: #8a8a96; font-size: 13px; text-align: center; margin-top: 18px; line-height: 1.5; }
 </style>
 </head>
@@ -137,9 +172,11 @@ export default async (req, context) => {
   ${clip.dj_set_title ? `<p class="set">${esc(clip.dj_set_title)}</p>` : ''}
   <span class="times">${esc(times)}</span>
   <div class="buttons">
-    <a class="btn primary" href="wavecue://c/${esc(code)}">Open in WaveCue</a>
+    <a class="btn primary" id="open" href="wavecue://c/${esc(code)}">Open in WaveCue</a>
     <a class="btn secondary" href="${esc(youtube)}">Watch on YouTube from ${esc(clock(clip.start_sec))}</a>
   </div>
-  <p class="note">WaveCue saves your favorite moments from DJ sets.<br>Coming soon to the App Store.</p>`,
+  <p class="help" id="help" hidden></p>
+  <p class="note">WaveCue saves your favorite moments from DJ sets.<br>Coming soon to the App Store.</p>
+  <script>${OPEN_SCRIPT}</script>`,
   });
 };

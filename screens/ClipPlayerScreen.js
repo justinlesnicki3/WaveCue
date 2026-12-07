@@ -39,6 +39,7 @@ import { fetchVideoDurationSeconds } from '../services/youtube';
 import EditTimesPanel from '../components/EditTimesPanel';
 import ClipMenu from '../components/ClipMenu';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
+import RenameClipModal from '../components/RenameClipModal';
 import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
@@ -247,7 +248,8 @@ export default function ClipPlayerScreen() {
   const { width, height } = useWindowDimensions();
   const params = route.params ?? {};
 
-  const { playlists, removeClipFromPlaylist, updateClipTimes, setClipFavorite, addClipToPlaylist } = useAppContext();
+  const { playlists, removeClipFromPlaylist, updateClipTimes, setClipFavorite, addClipToPlaylist, renameClip } =
+    useAppContext();
 
   // Playback lives app-wide (context/ClipPlaybackContext.js) so it can continue in the
   // mini player after you leave this screen. `resume` = reopened from the mini player.
@@ -627,6 +629,19 @@ export default function ClipPlayerScreen() {
   const savedClip =
     playlists.flatMap((p) => p.clips ?? []).find((c) => c.id === currentClip.id) ?? currentClip;
 
+  // Rename (from the ⋯ menu)
+  const [renaming, setRenaming] = useState(false);
+  const saveClipName = async (title) => {
+    try {
+      await renameClip(savedClip, title);
+      pb.updateClip(savedClip.id, { title });
+      setRenaming(false);
+      showToast('Clip renamed');
+    } catch (e) {
+      Alert.alert('Could not rename clip', e?.message ?? 'Please try again.');
+    }
+  };
+
   const toggleFavorite = async () => {
     try {
       await setClipFavorite(savedClip, !savedClip.isFavorite);
@@ -709,7 +724,10 @@ export default function ClipPlayerScreen() {
     { key: 'playlist', icon: 'add-circle-outline', label: 'Add to Playlist', onPress: startAddToPlaylist },
     shareItem,
     ...(currentClip.id
-      ? [{ key: 'adjust', icon: 'time-outline', label: 'Adjust Time', onPress: () => handleEditTimes() }]
+      ? [
+          { key: 'adjust', icon: 'time-outline', label: 'Adjust Time', onPress: () => handleEditTimes() },
+          { key: 'rename', icon: 'pencil-outline', label: 'Rename', onPress: () => setRenaming(true) },
+        ]
       : []),
     { key: 'queue', icon: 'list-outline', label: 'Add to Queue', divider: true, onPress: addToQueue },
     {
@@ -1221,6 +1239,12 @@ export default function ClipPlayerScreen() {
         playlists={playlists}
         onSelect={addToPlaylist}
         onClose={() => setAddingClip(null)}
+      />
+
+      <RenameClipModal
+        clip={renaming ? savedClip : null}
+        onSave={saveClipName}
+        onClose={() => setRenaming(false)}
       />
 
       <Toast toast={toast} />

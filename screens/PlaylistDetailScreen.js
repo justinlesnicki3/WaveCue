@@ -22,6 +22,7 @@ import ClipMenu from '../components/ClipMenu';
 import { confirmDeleteClip } from '../services/playlistService';
 import { shareClip } from '../services/shareService';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
+import RenameClipModal from '../components/RenameClipModal';
 import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
@@ -34,7 +35,7 @@ function norm(s) {
 }
 
 export default function PlaylistDetailScreen() {
-  const { playlists, removeClipFromPlaylist, renamePlaylist, addClipToPlaylist, setClipFavorite } =
+  const { playlists, removeClipFromPlaylist, renamePlaylist, addClipToPlaylist, setClipFavorite, renameClip } =
     useAppContext();
   const playback = useClipPlayback();
   const route = useRoute();
@@ -136,6 +137,7 @@ export default function PlaylistDetailScreen() {
   const dotsRefs = useRef(new Map()); // clip id -> its ⋯ button
   const [menu, setMenu] = useState(null); // { clip, anchor, obstacle }
   const [addingClip, setAddingClip] = useState(null); // clip being added to another playlist
+  const [renamingClip, setRenamingClip] = useState(null); // clip whose name is being changed
   const { toast, showToast } = useToast();
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -194,6 +196,20 @@ export default function PlaylistDetailScreen() {
     }
   };
 
+  const saveClipName = async (title) => {
+    const clip = renamingClip;
+    if (!clip) return;
+    try {
+      await renameClip(clip, title);
+      // if this clip is in the player (playing, or waiting in the queue), show the new name
+      playback.updateClip(clip.id, { title });
+      setRenamingClip(null);
+      showToast('Clip renamed');
+    } catch (e) {
+      Alert.alert('Could not rename clip', e?.message ?? 'Please try again.');
+    }
+  };
+
   const menuItems = (clip) => [
     {
       key: 'favorite',
@@ -226,6 +242,12 @@ export default function PlaylistDetailScreen() {
       label: 'Adjust Time',
       // just the start / end wheels for this clip (nothing plays)
       onPress: () => navigation.navigate('AdjustTime', { clip }),
+    },
+    {
+      key: 'rename',
+      icon: 'pencil-outline',
+      label: 'Rename',
+      onPress: () => setRenamingClip(clip),
     },
     {
       key: 'next',
@@ -486,6 +508,8 @@ function formatTime(value) {
         onSelect={addToPlaylist}
         onClose={() => setAddingClip(null)}
       />
+
+      <RenameClipModal clip={renamingClip} onSave={saveClipName} onClose={() => setRenamingClip(null)} />
 
       {/* stays clear of the mini player: at the bottom if that's in a top corner */}
       <Toast toast={toast} atBottom={(playback.miniRectRef.current?.y ?? Infinity) < 200} />

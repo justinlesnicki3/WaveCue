@@ -16,7 +16,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Gesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { CLIP_PLAYBACK } from '../config/playback';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -69,6 +69,9 @@ const BODY_SLIDE_PX = 48; // the lower content just nudges in, rather than a ful
 // YouTube doesn't allow while it plays)
 const PANEL_MS = 260;
 const PANEL_ROW_H = 64;
+// Dragging its top bar down closes it past this distance, or on a flick
+const PANEL_DISMISS_PX = 120;
+const PANEL_DISMISS_VELOCITY = 550; // points per second
 
 // Edit times: the video slides up (to just under the back button) and the panel with the
 // wheels slides up under it, over a blurred copy of the DJ photo
@@ -96,7 +99,7 @@ function PlaylistPanel({
   playing,
   playlistName,
   onSelect,
-  onClose,
+  headerGesture,
 }) {
   const renderRow = ({ item: clip, index }) => {
     const isCurrent = !queuedPlaying && index === currentIndex;
@@ -133,7 +136,9 @@ function PlaylistPanel({
 
   return (
     <View style={styles.panel}>
-      <TouchableOpacity style={styles.panelHeader} onPress={onClose} activeOpacity={0.8}>
+      {/* tap the top bar, or drag it down, to put the panel away */}
+      <GestureDetector gesture={headerGesture}>
+      <View style={styles.panelHeader} collapsable={false}>
         <View style={styles.panelHandle} />
         <View style={styles.panelHeaderRow}>
           <Ionicons name="list" size={18} color="#fff" />
@@ -145,7 +150,8 @@ function PlaylistPanel({
           </Text>
           <Ionicons name="chevron-down" size={22} color="#c9c9d4" />
         </View>
-      </TouchableOpacity>
+      </View>
+      </GestureDetector>
       <FlatList
         data={clips}
         keyExtractor={(clip, i) => String(clip.id ?? `${clip.videoId}-${i}`)}
@@ -332,8 +338,10 @@ export default function ClipPlayerScreen() {
   const [panelVisible, setPanelVisible] = useState(false);
   const [panelTop, setPanelTop] = useState(0); // where the panel's top edge sits in the body
   const panelAnim = useRef(new Animated.Value(0)).current;
+  const panelDragY = useRef(new Animated.Value(0)).current; // how far its top bar is pulled down
 
   const openPanel = useCallback(() => {
+    panelDragY.setValue(0);
     setPanelVisible(true);
     Animated.timing(panelAnim, {
       toValue: 1,
@@ -364,7 +372,30 @@ export default function ClipPlayerScreen() {
     return () => sub.remove();
   }, [panelVisible, closePanel]);
 
-  const panelY = panelAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
+  const panelY = Animated.add(
+    panelAnim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }),
+    panelDragY
+  );
+
+  // Drag the top bar down: the panel follows the finger; let go far enough down, or flick,
+  // and it slides away; otherwise it springs back. A tap on the bar closes it too.
+  const playlistHeaderGesture = Gesture.Race(
+    Gesture.Pan()
+      .runOnJS(true)
+      .activeOffsetY([-6, 6])
+      .failOffsetX([-24, 24])
+      .onUpdate((e) => panelDragY.setValue(Math.max(0, e.translationY)))
+      .onEnd((e) => {
+        if (e.translationY > PANEL_DISMISS_PX || e.velocityY > PANEL_DISMISS_VELOCITY) {
+          closePanel();
+        } else {
+          Animated.spring(panelDragY, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 3 }).start();
+        }
+      }),
+    Gesture.Tap().runOnJS(true).onEnd((_e, success) => {
+      if (success) closePanel();
+    })
+  );
 
   // ⋯ menu in the top-right corner (Delete clip)
   // the ⋯ menu (same as a playlist clip's ⋯ menu): where its button is, or null when closed
@@ -1109,7 +1140,7 @@ export default function ClipPlayerScreen() {
               playing={playing}
               playlistName={playlistName}
               onSelect={handleSelectFromPanel}
-              onClose={closePanel}
+              headerGesture={playlistHeaderGesture}
             />
           </Animated.View>
         )}

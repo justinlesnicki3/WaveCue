@@ -56,12 +56,12 @@ const OPEN_SCRIPT = `
   var inApp = /Snapchat|Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Twitter|LinkedInApp|Pinterest/i.test(ua);
   var android = /Android/i.test(ua);
   var appName = /Snapchat/i.test(ua) ? 'Snapchat' : /Instagram/i.test(ua) ? 'Instagram' : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'TikTok' : 'This app';
-  function show(text) { help.textContent = text; help.hidden = false; }
+  function show(text, warn) { help.textContent = text; help.className = warn ? 'help warn' : 'help'; help.hidden = false; }
   btn.addEventListener('click', function (e) {
     if (inApp) {
       e.preventDefault();
       show(appName + " can't open WaveCue from here. Tap \u2022\u2022\u2022 at the top and choose Open in " +
-        (android ? 'Chrome' : 'Safari') + ' (or Open in Browser), then tap Open in WaveCue again.');
+        (android ? 'Chrome' : 'Safari') + ' (or Open in Browser), then tap Open in WaveCue again.', true);
       return;
     }
     var left = false;
@@ -110,6 +110,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
   .primary { background: linear-gradient(135deg, #33498e, #5a74e0); color: #fff; }
   .secondary { background: #1b1b22; color: #fff; border: 1px solid #2c2c36; }
   .help { color: #e6e6ee; background: #1b1b22; border: 1px solid #2c2c36; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin: 12px 0 0; }
+  .help.warn { background: #ffe1e1; border-color: #ff9c9c; color: #7a0f0f; font-weight: 600; }
   .note { color: #8a8a96; font-size: 13px; text-align: center; margin-top: 18px; line-height: 1.5; }
 </style>
 </head>

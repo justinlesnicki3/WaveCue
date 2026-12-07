@@ -3,7 +3,7 @@
 // code and gives a link, https://wavecueapp.com/c/<code>. Opening that link (tapped in a
 // text, or the web page's "Open in WaveCue") brings the clip up in the app, where it plays
 // and can be saved to the friend's own playlists. See supabase/sql/shared-clips.sql.
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { toSecondsMaybe } from './clipPlayerService';
 import { formatClipTime } from './clipService';
@@ -52,8 +52,13 @@ export async function shareClip(clip, { djName } = {}) {
   const url = await createShareLink(clip);
   const where = clip.djSetTitle ? ` from ${clip.djSetTitle}` : djName ? ` from ${djName}` : '';
   const when = `${formatClipTime(toSecondsMaybe(clip.start))}–${formatClipTime(toSecondsMaybe(clip.end))}`;
-  const message = `Check out "${clip.title}"${where} (${when}) on WaveCue: ${url}`;
-  const result = await Share.share({ message, url }, { subject: `WaveCue clip: ${clip.title}` });
+  const text = `Check out "${clip.title}"${where} (${when}) on WaveCue:`;
+  // iOS: the text and the link go separately, so Messages shows the text plus one link
+  // preview. (With the link in both, it showed two previews; with the link only inside the
+  // text, it showed the preview and dropped the text.) Android has no `url`, so the link
+  // goes at the end of the text there.
+  const content = Platform.OS === 'ios' ? { message: text, url } : { message: `${text} ${url}` };
+  const result = await Share.share(content, { subject: `WaveCue clip: ${clip.title}` });
   return result?.action !== Share.dismissedAction;
 }
 

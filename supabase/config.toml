@@ -10,3 +10,9 @@ entrypoint = "./functions/notify-new-sets/index.js"
 # same shared secret as notify-new-sets; writes to the trial tables only, never sends alerts
 verify_jwt = false
 entrypoint = "./functions/score-sets-trial/index.js"
+
+[functions.refresh-new-sets]
+# called by the scheduled job (shared secret header) or by the app with a signed-in user's
+# token (checked inside the function), so the gateway's own JWT check is off
+verify_jwt = false
+entrypoint = "./functions/refresh-new-sets/index.js"

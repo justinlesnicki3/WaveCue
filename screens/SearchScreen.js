@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Image,
   ActivityIndicator,
   Animated,
   Easing,
@@ -20,7 +19,9 @@ import ProfileButton from '../components/ProfileButton';
 import { useNavigation } from '@react-navigation/native';
 import useTabBarSpace from '../utils/useTabBarSpace';
 import { useAppContext } from '../AppContext';
-import { DJ_DATABASE, EDM_GENRES, GENRE_IMAGES } from '../djData';
+import { DJ_DATABASE, EDM_GENRES, GENRE_COLORS } from '../djData';
+import DjPicture from '../components/DjPicture';
+import { useDjPictures, djPictureSource } from '../services/djPictures';
 import { Keyboard, TouchableWithoutFeedback } from 'react-native';
 
 import {
@@ -30,20 +31,14 @@ import {
   unsubscribeFlow,
 } from '../services/searchService';
 
-// Fine-tune vertical crop per genre. Negative = shift image up (reveals more
-// of the top/face). Positive = shift down. Adjust per-image as needed.
-const GENRE_IMAGE_OFFSETS = {
-    'Tech House': -22,
-    'Bass House': 0,
-    'Melodic House': 0,
-    'Progressive House': -20,
-    'Deep House': -45,
-    'Techno': -32,
-    'UK Garage': 0,
-    'Trap': 0,
-    'Hard House': 0,
-    'Jersey Club': 0,
-};
+// A few of each genre's DJs, shown as overlapping pictures on its browse card (DJs with a
+// picture first)
+const GENRE_FACES = 4;
+function genreFaces(genre, pictures) {
+  const djs = DJ_DATABASE.filter((dj) => dj.genres?.includes(genre));
+  const withPic = djs.filter((dj) => djPictureSource(dj.name, pictures));
+  return [...withPic, ...djs.filter((dj) => !withPic.includes(dj))].slice(0, GENRE_FACES);
+}
 
 function SearchScreen() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -53,6 +48,7 @@ function SearchScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { addTrackedDJ, trackedDJs, loading, removeTrackedDJ } = useAppContext();
+  const pictures = useDjPictures();
 
   const resultsOpacity = useRef(new Animated.Value(0)).current;
   const resultsTranslate = useRef(new Animated.Value(12)).current;
@@ -103,7 +99,7 @@ function SearchScreen() {
       onPress={() => handleViewDJ(item.name)}
       style={styles.card}
     >
-      <Image source={item.image} style={styles.thumbnail} />
+      <DjPicture name={item.name} size={72} style={styles.thumbnail} />
 
       <View style={{ flex: 1 }}>
         <Text style={styles.djName}>{item.name}</Text>
@@ -181,23 +177,24 @@ function SearchScreen() {
                   onPress={() => handleSelectGenre(genre)}
                   style={[styles.genreCardWrap, active && styles.genreCardWrapActive]}
                 >
-                  <View style={styles.genreCard}>
-                    <Image
-                      source={GENRE_IMAGES[genre] || GENRE_IMAGES['Tech House']}
-                      style={[
-                        styles.genreCardImage,
-                        { transform: [{ translateY: GENRE_IMAGE_OFFSETS[genre] ?? 0 }] },
-                      ]}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.75)']}
-                      locations={[0.3, 1]}
-                      style={styles.genreCardOverlay}
-                    >
-                      <Text style={styles.genreCardText}>{genre}</Text>
-                    </LinearGradient>
-                  </View>
+                  <LinearGradient
+                    colors={GENRE_COLORS[genre] || GENRE_COLORS['Tech House']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.genreCard}
+                  >
+                    <Text style={styles.genreCardText}>{genre}</Text>
+                    <View style={styles.genreFaces}>
+                      {genreFaces(genre, pictures).map((dj, i) => (
+                        <DjPicture
+                          key={dj.id}
+                          name={dj.name}
+                          size={52}
+                          style={[styles.genreFace, i > 0 && styles.genreFaceOverlap]}
+                        />
+                      ))}
+                    </View>
+                  </LinearGradient>
                 </TouchableOpacity>
               );
             })}
@@ -274,20 +271,17 @@ const makeStyles = (c) => ({
     height: 130,
     borderRadius: 21,
     overflow: 'hidden',
-    justifyContent: 'flex-end',
-  },
-  genreCardImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: 260,
-  },
-  genreCardOverlay: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
+  genreFaces: { flexDirection: 'row', alignSelf: 'center' },
+  genreFace: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
+  genreFaceOverlap: { marginLeft: -16 },
   genreCardText: {
+    flexShrink: 1,
     fontSize: 26,
     fontWeight: '700',
     color: '#fff',
@@ -314,7 +308,7 @@ const makeStyles = (c) => ({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  thumbnail: { width: 72, height: 72, borderRadius: 36, marginRight: 14 },
+  thumbnail: { marginRight: 14 },
   djName: { fontSize: 17, fontWeight: '600', color: c.text },
   emptyText: { textAlign: 'center', marginTop: 40, color: c.textMuted, fontSize: 16 },
   loadingContainer: {

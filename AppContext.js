@@ -13,6 +13,7 @@ import { DJ_DATABASE } from './djData';
 import { SET_SOURCE_CHANNELS } from './config/setSources';
 import { enableNewSetAlerts } from './services/notificationService';
 import { isSameMoment } from './services/clipQueue';
+import { loadDjPictures } from './services/djPictures';
 
 export const AppContext = createContext();
 
@@ -835,6 +836,15 @@ export const AppProvider = ({ children }) => {
     if (removed.length) setNewSets((prev) => keepCurrentSets(prev, trackedDJs));
     if (added.length) refreshTrackedDJs(added, { merge: true }).catch(() => {});
   }, [loading, userId, trackedDJs]);
+
+  // DJ pictures (YouTube channel pictures saved by the server): at start, and now and then after
+  useEffect(() => {
+    loadDjPictures();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') loadDjPictures();
+    });
+    return () => sub.remove();
+  }, []);
 
   // Coming back to the app after a while: check for new sets again
   useEffect(() => {

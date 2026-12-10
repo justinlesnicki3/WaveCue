@@ -44,6 +44,7 @@ import { Toast, useToast } from '../components/Toast';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
 import { shareClip } from '../services/shareService';
+import { useDjPicture } from '../services/djPictures';
 
 const BG = '#0e0e12';
 const YOUTUBE_RED = '#e62117'; // only for YouTube's own logo
@@ -181,7 +182,8 @@ function formatTime(value) {
 function ClipHero({ clip, index, total, topInset, onEditTimes, onSaveShared }) {
   const thumbnailUri = `https://img.youtube.com/vi/${clip.videoId}/hqdefault.jpg`;
   const dj = findDjForSetTitle(clip.djSetTitle);
-  const backdrop = dj?.image ?? { uri: thumbnailUri };
+  const djPicture = useDjPicture(dj?.name);
+  const backdrop = djPicture ?? { uri: thumbnailUri };
   const startSec = toSecondsMaybe(clip.start);
   const endSec = toSecondsMaybe(clip.end);
 
@@ -863,7 +865,8 @@ export default function ClipPlayerScreen() {
   // The panel sits at the bottom, only as tall as it needs. It can grow up to just under the
   // raised video (or, with nothing playing, the clip's title), and scrolls past that.
   const editPanelMinTop = insets.top + EDIT_VIDEO_TOP + (editVideoMode ? playerH + 10 : EDIT_TITLE_H);
-  const editBackdrop = findDjForSetTitle(currentClip.djSetTitle)?.image ?? { uri: thumbnailUri };
+  const editDjPicture = useDjPicture(findDjForSetTitle(currentClip?.djSetTitle)?.name);
+  const editBackdrop = editDjPicture ?? { uri: thumbnailUri };
 
   // Backup for videos that can't play inside the app
   const handleOpenInYouTube = async () => {

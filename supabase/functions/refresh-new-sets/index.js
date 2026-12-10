@@ -8,6 +8,8 @@
 //  - by the app when someone follows a DJ (signed-in user's token, body { dj: "name" }):
 //    looks up that one DJ right away (unless it was looked up in the last few minutes) and
 //    returns its sets.
+// The scheduled run also keeps the DJ pictures (public.dj_avatars) fresh: about once a day it
+// reads every listed DJ's channel picture (1 quota unit per 50 channels). ?avatars=1 forces it.
 // ?dry=1 (with the cron secret): finds sets but saves nothing.
 // Secrets: YOUTUBE_API_KEY, CRON_SECRET.
 import { createClient } from '@supabase/supabase-js';
@@ -21,6 +23,7 @@ const SEARCH_DAYS = 7; // regular searches look this far back
 const MAX_SEARCHES_PER_RUN = 40;
 const KEEP_DAYS = 60; // sets older than this are removed
 const ON_DEMAND_MIN_MINUTES = 10; // a DJ followed again within this long isn't looked up again
+const AVATAR_EVERY_HOURS = 24; // DJ pictures are read again after this long
 
 // a "+" is fine in titles from the festival channels and any DJ's official channel; the same
 // channels count as official for search results
@@ -92,7 +95,9 @@ Deno.serve(async (req) => {
       return json({ ok: true, dj: dj.name, lookedUp: !fresh, sets });
     }
 
-    // ---- the schedule: every followed DJ ----
+    // ---- the schedule: DJ pictures, then every followed DJ ----
+    if (!dry) await refreshAvatars(db, { force: url.searchParams.get('avatars') === '1', say });
+
     const { data: subs, error: subsErr } = await db.from('subscriptions').select('djs(name)');
     if (subsErr) throw subsErr;
     const names = new Map();
@@ -201,4 +206,55 @@ async function lookUp(db, djs, { full, searchKeys = [], dry, say }) {
     if (error) throw error;
   }
   return result;
+}
+
+// Saves each listed DJ's YouTube channel picture in public.dj_avatars (the app shows these
+// instead of bundled photos). Runs when a DJ has no picture yet, or the oldest is a day old.
+// Never touches override_url (a licensed photo set by hand). A failure here only logs.
+async function refreshAvatars(db, { force, say }) {
+  try {
+    const listed = config.djs.filter((d) => d.channelId);
+    const { data: rows, error } = await db.from('dj_avatars').select('dj_key, avatar_url, updated_at');
+    if (error) throw error;
+    const byKey = new Map((rows ?? []).map((r) => [r.dj_key, r]));
+    const due = force || listed.some((d) => {
+      const r = byKey.get(norm(d.name));
+      return !r?.avatar_url || new Date(r.updated_at) < hoursAgo(AVATAR_EVERY_HOURS);
+    });
+    if (!due) return;
+
+    const apiKey = Deno.env.get('YOUTUBE_API_KEY');
+    const pictureByChannel = new Map();
+    for (let i = 0; i < listed.length; i += 50) {
+      const ids = listed.slice(i, i + 50).map((d) => d.channelId).join(',');
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet&maxResults=50&id=${ids}&key=${apiKey}`
+      );
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error?.message ?? `YouTube ${res.status}`);
+      for (const ch of body.items ?? []) {
+        const t = ch.snippet?.thumbnails ?? {};
+        const pic = (t.high ?? t.medium ?? t.default)?.url;
+        if (pic) pictureByChannel.set(ch.id, pic);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const upserts = listed
+      .filter((d) => pictureByChannel.has(d.channelId))
+      .map((d) => ({
+        dj_key: norm(d.name),
+        dj_name: d.name,
+        channel_id: d.channelId,
+        avatar_url: pictureByChannel.get(d.channelId),
+        updated_at: now,
+      }));
+    if (upserts.length) {
+      const { error: upErr } = await db.from('dj_avatars').upsert(upserts, { onConflict: 'dj_key' });
+      if (upErr) throw upErr;
+    }
+    say(`DJ pictures: ${upserts.length} of ${listed.length} saved`);
+  } catch (e) {
+    say('Could not refresh DJ pictures:', e?.message ?? e);
+  }
 }

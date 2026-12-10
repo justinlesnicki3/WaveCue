@@ -88,6 +88,12 @@ Expo from **this** inner folder).
 - `services/shareService.js` + `components/SharedClipLinks.js`: clip sharing
 - `services/notificationService.js`: new-set alerts
 - `services/haptics.js`: wheel ticks; safe in builds without expo-haptics
+- **DJ pictures** (`services/djPictures.js` + `components/DjPicture.js`): the app ships **no
+  photos of DJs** (App Review 5.2). It shows each DJ's YouTube channel picture from the
+  `dj_avatars` table (filled about once a day by `refresh-new-sets`, 1 quota unit per 50
+  channels), or their initials on a colored tile. Licensed photo for one DJ: set `override_url`
+  in `dj_avatars` (no app update), or `photo: require(...)` on the DJ in `djData.js`.
+  Genre cards on Search are colored tiles with a few DJ pictures. SQL: `supabase/sql/dj-avatars.sql`.
 - `supabase/functions/notify-new-sets`: real alerts, cron every 30 min. `score-sets-trial` is
   a no-alerts trial, cron at 10 past every 6 h. Both are guarded by an `x-cron-secret` header.
   Deploy with `supabase functions deploy <fn> --project-ref wmjethmwwuqdgalnpbyj --use-api`.
@@ -113,6 +119,8 @@ Expo from **this** inner folder).
   CDN has it. Android `assetlinks.json` isn't done yet (needs the signing key's SHA-256).
 
 ## Current state (2026-12-10)
+- **DJ pictures (Dec 10), branch `claude/project-thread-0bl11i`:** bundled DJ photos removed,
+  YouTube channel pictures instead. Needs `dj-avatars.sql` run and `refresh-new-sets` redeployed.
 - `main` is up to date with everything above, including the laptop's Dec 7 work:
   - Rename in the clip ⋯ menus (`components/RenameClipModal.js`)
   - drag-to-close on the playlist panel

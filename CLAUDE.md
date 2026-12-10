@@ -91,7 +91,13 @@ Expo from **this** inner folder).
 - `supabase/functions/notify-new-sets`: real alerts, cron every 30 min. `score-sets-trial` is
   a no-alerts trial, cron at 10 past every 6 h. Both are guarded by an `x-cron-secret` header.
   Deploy with `supabase functions deploy <fn> --project-ref wmjethmwwuqdgalnpbyj --use-api`.
-- `website/`: wavecueapp.com on Netlify (see below)
+- `website/`: wavecueapp.com on Netlify (see below). `/privacy`, `/terms`, `/support` are
+  plain pages in `website/public/<name>/index.html`; the app links to them from
+  `config/links.js` (Settings → About, and the Sign up screen).
+- **Account deletion** (Apple 5.1.1(v)): Settings → Delete account (two confirmations) calls
+  `supabase/functions/delete-account` with the user's token. It deletes their `shared_clips`,
+  then the auth user; every other user table cascades from `auth.users`. A new table with a
+  `user_id` must also cascade, or be cleared in that function.
 
 ## Clip sharing and wavecueapp.com
 - Share makes `https://wavecueapp.com/c/<code>`. The row is in `shared_clips`; anyone can read
@@ -106,7 +112,7 @@ Expo from **this** inner folder).
 - `apple-app-site-association` lists `QKDA7787TN.com.justinlesn.wavecue` for `/c/*`; Apple's
   CDN has it. Android `assetlinks.json` isn't done yet (needs the signing key's SHA-256).
 
-## Current state (2026-12-09)
+## Current state (2026-12-10)
 - `main` is up to date with everything above, including the laptop's Dec 7 work:
   - Rename in the clip ⋯ menus (`components/RenameClipModal.js`)
   - drag-to-close on the playlist panel
@@ -121,10 +127,13 @@ Expo from **this** inner folder).
   - The app side is on branch `new-sets-cache-app`, which reads the table. Its effect reaches
     build 5+ by `eas update`.
   - Build 4 still searches from the phone.
+- **App Store readiness (Dec 10)**, branch `claude/project-thread-l10ior`: in-app account
+  deletion, privacy / terms / support pages, links in Settings and Sign up. The
+  `delete-account` function is deployed. Support email used everywhere:
+  `support@wavecueapp.com` (Justin to confirm it exists in Google Workspace).
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk
-  - account deletion + privacy policy / terms (App Store)
   - past sets on DJ pages from the server too (the next step for search quota)
   - swipe between clips
   - Android link verification

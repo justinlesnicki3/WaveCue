@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, useWindowDimensions } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Linking, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import NightSky from '../components/welcome/NightSky'
 import { EyeIcon, EyeSlashIcon, ArrowLeftIcon } from 'react-native-heroicons/solid'
 import { signUpWithEmail } from '../services/authService'
+import { PRIVACY_URL, TERMS_URL } from '../config/links'
 
 export default function SignUpScreen() {
     const navigation = useNavigation();
@@ -103,6 +104,13 @@ export default function SignUpScreen() {
                         {loading ? 'Loading...' : 'Sign Up'}
                     </Text>
                 </TouchableOpacity>
+
+                <Text style={styles.legal}>
+                    By signing up, you agree to the{' '}
+                    <Text style={styles.legalLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms of Use</Text>
+                    {' '}and{' '}
+                    <Text style={styles.legalLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
+                </Text>
             </View>
 
             <View style={styles.bottomSpacer} />
@@ -181,4 +189,6 @@ const styles = StyleSheet.create({
     },
     noAccountText: { color: '#eee', fontSize: 14 },
     link: { color: '#4db8ff', fontSize: 14, fontWeight: '700' },
+    legal: { color: '#bbb', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 14 },
+    legalLink: { color: '#4db8ff', fontWeight: '600' },
 })

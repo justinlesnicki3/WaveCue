@@ -16,3 +16,9 @@ entrypoint = "./functions/score-sets-trial/index.js"
 # token (checked inside the function), so the gateway's own JWT check is off
 verify_jwt = false
 entrypoint = "./functions/refresh-new-sets/index.js"
+
+[functions.delete-account]
+# called by the app with the signed-in person's token, checked inside the function (it can
+# only delete that person's own account), so the gateway's own JWT check is off
+verify_jwt = false
+entrypoint = "./functions/delete-account/index.js"

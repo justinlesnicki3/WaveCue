@@ -1,10 +1,11 @@
 // screens/SettingsScreen.js
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, AppState } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, AppState, ScrollView, Linking, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { getUser, signOut } from '../services/authService';
+import { getUser, signOut, deleteAccount } from '../services/authService';
+import { PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL } from '../config/links';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import {
   getAlertStatus,
@@ -33,6 +34,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [alertStatus, setAlertStatus] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // check again whenever the app comes back (they may have changed it in phone Settings)
   useEffect(() => {
@@ -80,85 +82,165 @@ export default function SettingsScreen() {
     ]);
   };
 
+  // Apple requires a way to delete the account inside the app. Two confirmations, because
+  // it can't be undone.
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete account?',
+      'This permanently deletes your WaveCue account and everything in it: the DJs you follow, your clips, playlists, saved sets and any clip links you shared.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('Are you sure?', "This can't be undone.", [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete my account', style: 'destructive', onPress: runDelete },
+            ]),
+        },
+      ]
+    );
+  };
+
+  const runDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      // signing out sends the app back to the welcome screen
+      Alert.alert('Account deleted', 'Your WaveCue account and its data have been deleted.');
+    } catch (e) {
+      setDeleting(false);
+      Alert.alert('Could not delete account', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const open = (url) => Linking.openURL(url).catch(() => {});
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-down" size={26} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.header}>Settings</Text>
-      </View>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="chevron-down" size={26} color={colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.header}>Settings</Text>
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Signed in as</Text>
-        <Text style={styles.value}>{email || '—'}</Text>
-      </View>
+        <View style={styles.card}>
+          <Text style={styles.label}>Signed in as</Text>
+          <Text style={styles.value}>{email || '—'}</Text>
+        </View>
 
-      {/* ---------- Appearance ---------- */}
-      <Text style={styles.sectionTitle}>Appearance</Text>
-      <View style={styles.segmented}>
-        {APPEARANCE.map((opt) => {
-          const active = mode === opt.mode;
-          return (
-            <TouchableOpacity
-              key={opt.mode}
-              style={[styles.segment, active && styles.segmentActive]}
-              onPress={() => setMode(opt.mode)}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={opt.icon}
-                size={18}
-                color={active ? '#fff' : colors.textSecondary}
-              />
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                {opt.label}
+        {/* ---------- Appearance ---------- */}
+        <Text style={styles.sectionTitle}>Appearance</Text>
+        <View style={styles.segmented}>
+          {APPEARANCE.map((opt) => {
+            const active = mode === opt.mode;
+            return (
+              <TouchableOpacity
+                key={opt.mode}
+                style={[styles.segment, active && styles.segmentActive]}
+                onPress={() => setMode(opt.mode)}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name={opt.icon}
+                  size={18}
+                  color={active ? '#fff' : colors.textSecondary}
+                />
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>
+          {mode === 'system'
+            ? "Matches your phone's light or dark setting."
+            : mode === 'dark'
+              ? 'WaveCue always uses dark mode.'
+              : 'WaveCue always uses light mode.'}
+        </Text>
+
+        {/* ---------- Notifications ---------- */}
+        <Text style={styles.sectionTitle}>Notifications</Text>
+        <View style={styles.alertRow}>
+          <Ionicons
+            name={alertStatus === 'granted' ? 'notifications' : 'notifications-outline'}
+            size={22}
+            color={alertStatus === 'granted' ? colors.primary : colors.textSecondary}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.alertTitle}>New set alerts</Text>
+            <Text style={styles.alertText}>{ALERT_TEXT[alertStatus] ?? ' '}</Text>
+          </View>
+          {(alertStatus === 'undetermined' || alertStatus === 'denied') && (
+            <TouchableOpacity style={styles.alertBtn} onPress={turnOnAlerts} activeOpacity={0.85}>
+              <Text style={styles.alertBtnText}>
+                {alertStatus === 'denied' ? 'Settings' : 'Turn on'}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
-      <Text style={styles.hint}>
-        {mode === 'system'
-          ? "Matches your phone's light or dark setting."
-          : mode === 'dark'
-            ? 'WaveCue always uses dark mode.'
-            : 'WaveCue always uses light mode.'}
-      </Text>
-
-      {/* ---------- Notifications ---------- */}
-      <Text style={styles.sectionTitle}>Notifications</Text>
-      <View style={styles.alertRow}>
-        <Ionicons
-          name={alertStatus === 'granted' ? 'notifications' : 'notifications-outline'}
-          size={22}
-          color={alertStatus === 'granted' ? colors.primary : colors.textSecondary}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.alertTitle}>New set alerts</Text>
-          <Text style={styles.alertText}>{ALERT_TEXT[alertStatus] ?? ' '}</Text>
+          )}
         </View>
-        {(alertStatus === 'undetermined' || alertStatus === 'denied') && (
-          <TouchableOpacity style={styles.alertBtn} onPress={turnOnAlerts} activeOpacity={0.85}>
-            <Text style={styles.alertBtnText}>
-              {alertStatus === 'denied' ? 'Settings' : 'Turn on'}
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
 
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
-        <Text style={styles.logoutText}>Log out</Text>
-      </TouchableOpacity>
+        {/* ---------- About ---------- */}
+        <Text style={styles.sectionTitle}>About</Text>
+        <View style={styles.linkGroup}>
+          <TouchableOpacity style={styles.linkRow} onPress={() => open(PRIVACY_URL)} activeOpacity={0.7}>
+            <Ionicons name="shield-checkmark-outline" size={20} color={colors.textSecondary} />
+            <Text style={styles.linkText}>Privacy Policy</Text>
+            <Ionicons name="open-outline" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+          <View style={styles.linkDivider} />
+          <TouchableOpacity style={styles.linkRow} onPress={() => open(TERMS_URL)} activeOpacity={0.7}>
+            <Ionicons name="document-text-outline" size={20} color={colors.textSecondary} />
+            <Text style={styles.linkText}>Terms of Use</Text>
+            <Ionicons name="open-outline" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+          <View style={styles.linkDivider} />
+          <TouchableOpacity
+            style={styles.linkRow}
+            onPress={() => open(`mailto:${SUPPORT_EMAIL}`)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
+            <Text style={styles.linkText}>Contact support</Text>
+            <Ionicons name="open-outline" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.85}>
+          <Text style={styles.logoutText}>Log out</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={handleDeleteAccount}
+          disabled={deleting}
+          activeOpacity={0.7}
+        >
+          {deleting ? (
+            <ActivityIndicator color={colors.danger} />
+          ) : (
+            <Text style={styles.deleteText}>Delete account</Text>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const makeStyles = (c) => ({
-  container: { flex: 1, padding: 20, backgroundColor: c.bg },
+  container: { flex: 1, backgroundColor: c.bg },
+  scroll: { padding: 20, paddingBottom: 40 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 15 },
   header: { fontSize: 24, fontWeight: 'bold', color: c.text },
   card: {
@@ -230,4 +312,25 @@ const makeStyles = (c) => ({
     alignItems: 'center',
   },
   logoutText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+
+  linkGroup: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.cardAlt,
+    marginBottom: 26,
+  },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  linkText: { flex: 1, color: c.text, fontSize: 15, fontWeight: '600' },
+  linkDivider: { height: 1, backgroundColor: c.border, marginLeft: 46 },
+
+  deleteBtn: {
+    marginTop: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: c.danger,
+  },
+  deleteText: { color: c.danger, fontSize: 16, fontWeight: '700' },
 });

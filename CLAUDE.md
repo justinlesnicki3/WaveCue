@@ -127,10 +127,12 @@ Expo from **this** inner folder).
   - The app side is on branch `new-sets-cache-app`, which reads the table. Its effect reaches
     build 5+ by `eas update`.
   - Build 4 still searches from the phone.
-- **App Store readiness (Dec 10)**, branch `claude/project-thread-l10ior`: in-app account
-  deletion, privacy / terms / support pages, links in Settings and Sign up. The
-  `delete-account` function is deployed. Support email used everywhere:
-  `support@wavecueapp.com` (Justin to confirm it exists in Google Workspace).
+- **App Store readiness (Dec 10), on main:** in-app account deletion (tested on WaveCue Dev:
+  the account and all its rows were removed), privacy / terms / support pages, links in
+  Settings and Sign up. The `delete-account` function is deployed. Support email:
+  `support@wavecueapp.com` (exists). Reaches build 5 by `eas update`.
+  - Still to do for review: a demo account in the App Review notes, the App Privacy form,
+    iPad (supportsTablet is on).
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk

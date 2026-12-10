@@ -18,9 +18,10 @@ export const AppContext = createContext();
 
 // How far back the New Sets screen looks
 const NEW_SET_WINDOW_DAYS = 45;
-// New Sets is saved on the phone so it shows straight away when the app opens; the app checks
-// YouTube again in the background when the saved list is older than this (or on pull-down)
-const NEW_SETS_STALE_MS = 15 * 60 * 1000;
+// New Sets is saved on the phone so it shows straight away when the app opens; the app reads
+// the server's list again in the background when the saved one is older than this (or on
+// pull-down). Reading it is one quick database read, so this can be short.
+const NEW_SETS_STALE_MS = 5 * 60 * 1000;
 const newSetsCacheKey = (userId) => `wavecue.newSets.${userId}`;
 
 // The New Sets window's start, as a Date
@@ -626,12 +627,81 @@ export const AppProvider = ({ children }) => {
     return { ...clip, title };
   };
 
-  // ---------- YouTube refresh ----------
-  // New Sets = every set published in the last NEW_SET_WINDOW_DAYS by a subscribed DJ.
-  // A full refresh rebuilds the list, so sets drop off once they age past the window.
-  // { merge: true } only looks up the DJs given and adds their sets to the list (used when
-  // someone subscribes to a DJ, so it costs 2 searches instead of 2 per followed DJ).
+  // ---------- New Sets ----------
+  // New Sets = every set published in the last NEW_SET_WINDOW_DAYS by a followed DJ.
+  // The server (edge function refresh-new-sets) looks for them every couple of hours and
+  // keeps the list in the new_sets table, so the app just reads it: instant, and phones don't
+  // use up the YouTube search allowance. A full refresh rebuilds the list, so sets drop off
+  // once they age past the window.
+  // { merge: true } (someone just followed a DJ): asks the server to look up those DJs right
+  // away and adds their sets to the list.
+  // If the server's list can't be reached, falls back to searching YouTube from the phone.
   const refreshTrackedDJs = async (djList, { merge = false } = {}) => {
+    if (!Array.isArray(djList) || djList.length === 0) {
+      if (!merge) setNewSets([]);
+      return;
+    }
+    const cutoff = newSetsCutoff();
+    try {
+      let rows = [];
+      if (merge) {
+        for (const dj of djList) {
+          const { data, error } = await supabase.functions.invoke('refresh-new-sets', {
+            body: { dj: dj.name },
+          });
+          if (error || !data?.ok) throw error ?? new Error(data?.error || 'Look-up failed');
+          rows.push(...(data.sets ?? []));
+        }
+      } else {
+        const keys = [...new Set(djList.map((d) => normalizeName(d.name)).filter(Boolean))];
+        const { data, error } = await supabase
+          .from('new_sets')
+          .select('video_id, dj_key, title, thumbnail, published_at, channel_title')
+          .in('dj_key', keys)
+          .gte('published_at', cutoff.toISOString())
+          .order('published_at', { ascending: false });
+        if (error) throw error;
+        rows = data ?? [];
+      }
+
+      // same shape as the sets the app found itself; a b2b of two followed DJs shows once
+      const found = new Map();
+      for (const row of rows) {
+        if (found.has(row.video_id) || new Date(row.published_at) < cutoff) continue;
+        found.set(row.video_id, {
+          id: row.video_id,
+          videoId: row.video_id,
+          title: row.title,
+          thumbnail: row.thumbnail,
+          publishDate: row.published_at,
+          channelTitle: row.channel_title,
+          djName: row.dj_key,
+        });
+      }
+      const sets = Array.from(found.values());
+      setDjLibrary((prev) => {
+        const have = new Set(prev.map((s) => s.id));
+        const extra = sets.filter((s) => !have.has(s.id));
+        return extra.length ? [...prev, ...extra] : prev;
+      });
+      if (merge) {
+        setNewSets((prev) => {
+          const byId = new Map(prev.map((s) => [s.id, s]));
+          for (const s of sets) byId.set(s.id, s);
+          return Array.from(byId.values());
+        });
+      } else {
+        setNewSets(sets);
+        lastRefreshAt.current = Date.now();
+      }
+    } catch (err) {
+      console.warn('New Sets list unavailable, searching YouTube instead:', err?.message || err);
+      await searchYouTubeForNewSets(djList, { merge });
+    }
+  };
+
+  // The old way, kept as a backup: the phone searches YouTube itself (about 2 searches per DJ).
+  const searchYouTubeForNewSets = async (djList, { merge = false } = {}) => {
     if (!Array.isArray(djList) || djList.length === 0) {
       if (!merge) setNewSets([]);
       return;

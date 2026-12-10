@@ -72,8 +72,19 @@ Expo from **this** inner folder).
 - `screens/AdjustTimeScreen.js`: Adjust Time from a playlist's ⋯ menu (wheels only, nothing
   plays)
 - `screens/PlaylistDetailScreen.js` + `components/ClipMenu.js`: playlist clips and their ⋯ menu
-- `services/youtube.js`: searches; `supabase/functions/_shared/setFilters.js`: shared set filters
-  (used by the app and the server)
+- `services/youtube.js`: the app's own YouTube searches (now only a fallback for New Sets, plus
+  past sets on DJ pages); `supabase/functions/_shared/setFilters.js`: shared set filters (used by
+  the app and the server)
+- **New Sets cache:**
+  - `supabase/functions/refresh-new-sets` (`finder.js` + `index.js`) fills the `new_sets` table:
+    - cron every 2 h at :20: own + festival channels (last 3 days)
+    - a search per DJ every 6 h
+    - the full 45 days the first time a DJ is seen
+    - same rules as the app, with official uploads only for search results
+  - The app reads the table (`AppContext.refreshTrackedDJs`). Following a DJ calls the function
+    with the user's token to look that DJ up right away.
+  - If the table can't be reached, it falls back to phone searches.
+  - SQL: `supabase/sql/new-sets-cache.sql` and `schedule-refresh-new-sets.sql` (both run).
 - `services/shareService.js` + `components/SharedClipLinks.js`: clip sharing
 - `services/notificationService.js`: new-set alerts
 - `services/haptics.js`: wheel ticks; safe in builds without expo-haptics
@@ -100,13 +111,20 @@ Expo from **this** inner folder).
   - Rename in the clip ⋯ menus (`components/RenameClipModal.js`)
   - drag-to-close on the playlist panel
   - iMessage share fix and in-app-browser hints on the share page
-- **Alert trial:** review on **Dec 12**. Justin runs the trial_sets / trial_runs queries and
-  sends CSVs. So far HIGH is clean but nothing would add an alert. If it's still nothing:
-  turn the trial off and spend the quota on a server-side New Sets cache.
+- **Alert trial: stopped (Dec 9)** with `cron.unschedule('score-sets-trial')`. In 11 days it
+  found nothing worth an extra alert, and it was the biggest user of YouTube searches. Its
+  tables are kept.
+- **YouTube daily search cap:** it ran out on Dec 6 (heavy testing + the trial). Phones
+  searching New Sets doesn't scale, which is why the New Sets cache exists.
+- **New Sets cache (Dec 9):**
+  - The server side is live and scheduled.
+  - The app side is on branch `new-sets-cache-app`, which reads the table. Its effect reaches
+    build 5+ by `eas update`.
+  - Build 4 still searches from the phone.
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk
   - account deletion + privacy policy / terms (App Store)
-  - the New Sets server cache
+  - past sets on DJ pages from the server too (the next step for search quota)
   - swipe between clips
   - Android link verification

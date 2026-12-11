@@ -11,6 +11,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppContext } from '../AppContext';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
 import SubPageHeader from '../components/SubPageHeader';
@@ -55,6 +56,12 @@ function LibraryRow({ item, expanded, onToggle, onRemove, onViewYouTube, onCreat
     outputRange: [-6, 0],
   });
 
+  // points down when the options are closed, flips up when they're open
+  const chevronTurn = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+
   return (
     <View style={styles.cardWrap}>
       <TouchableOpacity activeOpacity={0.85} style={styles.item} onPress={onToggle}>
@@ -66,8 +73,6 @@ function LibraryRow({ item, expanded, onToggle, onRemove, onViewYouTube, onCreat
           </Text>
 
           <View style={styles.rowMeta}>
-            <Text style={styles.hint}>{expanded ? 'Tap to hide options' : 'Tap for options'}</Text>
-
             <TouchableOpacity
               style={styles.removeButton}
               activeOpacity={0.85}
@@ -77,6 +82,13 @@ function LibraryRow({ item, expanded, onToggle, onRemove, onViewYouTube, onCreat
             </TouchableOpacity>
           </View>
         </View>
+
+        <Animated.View
+          style={[styles.chevronWrap, { transform: [{ rotate: chevronTurn }] }]}
+          accessibilityLabel={expanded ? 'Hide options' : 'Show options'}
+        >
+          <Ionicons name="chevron-down" size={24} style={styles.chevron} />
+        </Animated.View>
       </TouchableOpacity>
 
       <View
@@ -222,7 +234,8 @@ const makeStyles = (c) => ({
     justifyContent: 'space-between',
   },
 
-  hint: { color: c.textMuted, fontSize: 12 },
+  chevronWrap: { width: 34, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  chevron: { color: c.textSecondary },
 
   removeButton: {
     paddingVertical: 6,

@@ -14,6 +14,7 @@ import {
   LayoutAnimation,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Swipeable } from 'react-native-gesture-handler';
 import { useAppContext } from '../AppContext';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
@@ -162,6 +163,8 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
     setSaving(false);
   };
 
+  const swipeRef = useRef(null);
+
   const onDismissPress = async () => {
     if (leaving) return;
     setLeaving(true);
@@ -175,10 +178,19 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
     );
     const ok = await onDismiss();
     if (!ok) {
+      swipeRef.current?.close();
       leave.setValue(1);
       setLeaving(false);
     }
   };
+
+  // swiping the card left shows a red Dismiss; letting go past it dismisses the set
+  const renderDismissAction = () => (
+    <View style={styles.swipeDismiss}>
+      <Ionicons name="eye-off-outline" size={22} color="#fff" />
+      <Text style={styles.swipeDismissText}>Dismiss</Text>
+    </View>
+  );
 
   const showPlus = !saved || saving;
   const showHint = saved && !saving;
@@ -226,9 +238,21 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
 
   return (
     <Animated.View
-      style={[styles.card, { opacity: leave, transform: [{ scale: leaveScale }] }]}
+      style={[styles.cardWrap, { opacity: leave, transform: [{ scale: leaveScale }] }]}
       pointerEvents={leaving ? 'none' : 'auto'}
     >
+    <Swipeable
+      ref={swipeRef}
+      renderRightActions={renderDismissAction}
+      overshootRight={false}
+      rightThreshold={90}
+      friction={1.5}
+      onSwipeableOpen={() => {
+        savedTap();
+        onDismissPress();
+      }}
+    >
+    <View style={styles.card}>
       <TouchableOpacity style={styles.row} activeOpacity={0.85} onPress={onToggle}>
         <Image source={{ uri: item.thumbnail }} style={styles.thumbnail} />
 
@@ -300,6 +324,8 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
           {options(true)}
         </Animated.View>
       </Animated.View>
+    </View>
+    </Swipeable>
     </Animated.View>
   );
 }
@@ -455,8 +481,8 @@ const makeStyles = (c) => ({
 
   header: { fontSize: 24, fontWeight: 'bold', color: c.text },
 
+  cardWrap: { marginBottom: 14 },
   card: {
-    marginBottom: 14,
     backgroundColor: c.card,
     borderRadius: 12,
     borderWidth: 1,
@@ -496,6 +522,16 @@ const makeStyles = (c) => ({
   plusBtnDone: { backgroundColor: '#34C759' },
   // the tick is drawn upright even though the button turned a quarter
   checkIcon: { transform: [{ rotate: '-90deg' }] },
+
+  swipeDismiss: {
+    width: 110,
+    marginLeft: 10,
+    borderRadius: 12,
+    backgroundColor: c.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swipeDismissText: { color: '#fff', fontWeight: '700', fontSize: 13, marginTop: 3 },
 
   dropdown: {
     borderTopWidth: 1,

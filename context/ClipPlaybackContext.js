@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Animated } from 'react-native';
 import { toSecondsMaybe } from '../services/clipPlayerService';
 import { currentClipOf, playKeyOf } from '../services/clipQueue';
+import { recordPlayed } from '../services/recentlyPlayed';
 
 // App-wide clip playback. One YouTube player lives at the top of the app (see
 // components/ClipPlayerOverlay.js) so a clip keeps playing while you move around:
@@ -178,6 +179,21 @@ export function ClipPlaybackProvider({ children }) {
     );
     return () => timers.forEach(clearTimeout);
   }, [open, playing, clipKey, kickPlayback]);
+
+  // Library's "Recently Played": note each saved clip once it starts playing. (A clip
+  // someone shared isn't in the library, so it has no id and isn't noted.)
+  useEffect(() => {
+    if (!open || !playing || !currentClip?.id) return;
+    recordPlayed({
+      kind: 'clip',
+      clipId: currentClip.id,
+      videoId: currentClip.videoId,
+      title: currentClip.title,
+      djSetTitle: currentClip.djSetTitle ?? null,
+      playlistId: currentClip.playlistId ?? null,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, playing, clipKey]);
 
   // ---------- Playlist continuation ----------
   // When a clip reaches its end, play the next queued clip, or the next clip in the playlist

@@ -90,3 +90,36 @@ export async function fetchSharedClip(code) {
     djSetTitle: row.dj_set_title,
   };
 }
+
+// The clips you've shared, newest first, for Library → Shared Clips. Sharing the same moment
+// again makes a new link, so repeats show once (the newest link). Needs
+// supabase/sql/shared-clips-mine.sql; before that's run this returns an empty list.
+export async function fetchMySharedClips() {
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth?.user?.id;
+  if (!userId) return [];
+  const { data, error } = await supabase
+    .from('shared_clips')
+    .select('id, video_id, start_sec, end_sec, title, dj_set_title, created_at')
+    .eq('shared_by', userId)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  const seen = new Set();
+  const out = [];
+  for (const row of data ?? []) {
+    const key = `${row.video_id}:${row.start_sec}:${row.end_sec}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      sharedCode: row.id,
+      videoId: row.video_id,
+      start: row.start_sec,
+      end: row.end_sec,
+      title: row.title,
+      djSetTitle: row.dj_set_title,
+      sharedAt: row.created_at,
+    });
+  }
+  return out;
+}

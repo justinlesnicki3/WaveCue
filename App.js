@@ -30,12 +30,30 @@ import ClipPlayerScreen from './screens/ClipPlayerScreen';
 import AdjustTimeScreen from './screens/AdjustTimeScreen';
 import PlaylistDetailScreen from './screens/PlaylistDetailScreen';
 import SettingsScreen from './screens/SettingsScreen';
+import LibraryScreen from './screens/LibraryScreen';
+import AllClipsScreen from './screens/AllClipsScreen';
+import SharedClipsScreen from './screens/SharedClipsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import LogIn from './screens/LoginScreen';
 import SignUp from './screens/SignUpScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+const LibraryStack = createNativeStackNavigator();
+
+// The Library tab: its menu, and the pages each row opens. They stay inside the tab, so the
+// tab bar (and the mini player above it) stay put while you move between them.
+function LibraryStackScreen() {
+  return (
+    <LibraryStack.Navigator screenOptions={{ headerShown: false }}>
+      <LibraryStack.Screen name="LibraryHome" component={LibraryScreen} />
+      <LibraryStack.Screen name="Playlists" component={MyLeaksScreen} />
+      <LibraryStack.Screen name="SavedSets" component={DJLibraryScreen} />
+      <LibraryStack.Screen name="AllClips" component={AllClipsScreen} />
+      <LibraryStack.Screen name="SharedClips" component={SharedClipsScreen} />
+    </LibraryStack.Navigator>
+  );
+}
 
 function MainTabs() {
   const { colors } = useTheme();
@@ -44,7 +62,6 @@ function MainTabs() {
     Search: ['search', 'search-outline'],
     'My DJs': ['heart', 'heart-outline'],
     'New Sets': ['musical-notes', 'musical-notes-outline'],
-    'My Clips': ['albums', 'albums-outline'],
     Library: ['library', 'library-outline'],
   };
 
@@ -113,8 +130,7 @@ function MainTabs() {
       <Tab.Screen name="Search" component={SearchScreen} />
       <Tab.Screen name="My DJs" component={MyDJsScreen} />
       <Tab.Screen name="New Sets" component={NewSetsScreen} />
-      <Tab.Screen name="My Clips" component={MyLeaksScreen} />
-      <Tab.Screen name="Library" component={DJLibraryScreen} />
+      <Tab.Screen name="Library" component={LibraryStackScreen} />
     </Tab.Navigator>
   );
 }

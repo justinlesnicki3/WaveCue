@@ -177,7 +177,7 @@ function formatTime(value) {
 // The top of the screen for one clip: DJ photo fading into the dark background, with the
 // clip's title, set and times over it
 // onEditTimes: shows an Adjust Time button next to the times (only on the clip that's showing)
-// onSaveShared: a clip someone shared (not in the library): "Save to My Clips" instead
+// onSaveShared: a clip someone shared (not in the library): "Save to Library" instead
 function ClipHero({ clip, index, total, topInset, onEditTimes, onSaveShared }) {
   const thumbnailUri = `https://img.youtube.com/vi/${clip.videoId}/hqdefault.jpg`;
   const dj = findDjForSetTitle(clip.djSetTitle);
@@ -222,10 +222,10 @@ function ClipHero({ clip, index, total, topInset, onEditTimes, onSaveShared }) {
               onPress={onSaveShared}
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Save to My Clips"
+              accessibilityLabel="Save to Library"
             >
               <Ionicons name="add-circle-outline" size={14} color="#fff" />
-              <Text style={styles.editTimesText}>Save to My Clips</Text>
+              <Text style={styles.editTimesText}>Save to Library</Text>
             </TouchableOpacity>
           )}
           {onEditTimes && (
@@ -631,10 +631,11 @@ export default function ClipPlayerScreen() {
 
   const handleDelete = () => {
     setMenuOpen(false);
-    // a queued clip can come from a different playlist than the one that's open
-    const fromPlaylist = queuedPlaying
-      ? playlists.find((p) => p.id === currentClip.playlistId)?.name
-      : playlistName;
+    // the clip's own playlist: a queued clip can come from a different playlist than the one
+    // that's open, and Library → All Clips mixes clips from every playlist
+    const fromPlaylist =
+      playlists.find((p) => p.id === currentClip.playlistId)?.name ??
+      (queuedPlaying ? undefined : playlistName);
     confirmDeleteClip({
       clip: currentClip,
       playlistName: fromPlaylist,
@@ -731,7 +732,7 @@ export default function ClipPlayerScreen() {
 
   // a clip someone shared isn't in the library: save, queue, open the set, or pass it on
   const sharedMenuItems = [
-    { key: 'save', icon: 'add-circle-outline', label: 'Save to My Clips', onPress: startAddToPlaylist },
+    { key: 'save', icon: 'add-circle-outline', label: 'Save to Library', onPress: startAddToPlaylist },
     shareItem,
     { key: 'queue', icon: 'list-outline', label: 'Add to Queue', divider: true, onPress: addToQueue },
     {

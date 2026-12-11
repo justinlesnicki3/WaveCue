@@ -17,6 +17,7 @@ import {
   saveLeakFlow,
   formatClipTime,
 } from '../services/clipService'; // services for clip creation
+import { recordPlayed } from '../services/recentlyPlayed';
 
 //navigation hooks
 
@@ -51,6 +52,11 @@ function ClipScreen() {
   const formOpacity = useRef(new Animated.Value(0)).current;
   const formTranslate = useRef(new Animated.Value(-20)).current;
 
+
+  // Library's "Recently Played" shows sets opened here
+  useEffect(() => {
+    if (videoId) recordPlayed({ kind: 'set', videoId, title: title ?? '' });
+  }, [videoId]);
 
   useEffect(() => {
     let alive = true;

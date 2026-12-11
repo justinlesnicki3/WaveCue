@@ -1,6 +1,6 @@
 // components/SharedClipLinks.js
 // Opening a shared clip link (https://wavecueapp.com/c/<code>) brings the clip up in the clip
-// player, playing, with "Save to My Clips". Works whether the link launched the app or came
+// player, playing, with "Save to Library". Works whether the link launched the app or came
 // in while it was open. Signed out: the link waits until the person signs in.
 import { useEffect, useRef } from 'react';
 import { Alert, Linking } from 'react-native';

@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useAppContext } from '../AppContext';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
-import ProfileButton from '../components/ProfileButton';
+import SubPageHeader from '../components/SubPageHeader';
+import { recordPlayed } from '../services/recentlyPlayed';
 import useTabBarSpace from '../utils/useTabBarSpace';
 
 import {
@@ -139,6 +140,7 @@ function DJLibraryScreen({ navigation }) {
     const onViewYouTube = async () => {
       const videoId = buildYouTubeVideoId(item);
       if (!videoId) return;
+      recordPlayed({ kind: 'set', videoId, title: item.title ?? '', djName: item.djName ?? null });
 
       try {
         await openYouTubeAt({ videoId, start: 0 });
@@ -165,10 +167,7 @@ function DJLibraryScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <Text style={styles.header}>Your DJ Library</Text>
-        <ProfileButton />
-      </View>
+      <SubPageHeader title="Saved Sets" />
       <FlatList
         data={savedSets}
         keyExtractor={keyForSavedSet}
@@ -182,7 +181,7 @@ function DJLibraryScreen({ navigation }) {
 }
 
 const makeStyles = (c) => ({
-  container: { flex: 1, padding: 20, backgroundColor: c.bg },
+  container: { flex: 1, padding: 20, paddingBottom: 0, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

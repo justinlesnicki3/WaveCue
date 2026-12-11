@@ -72,6 +72,12 @@ Expo from **this** inner folder).
 - `screens/AdjustTimeScreen.js`: Adjust Time from a playlist's ⋯ menu (wheels only, nothing
   plays)
 - `screens/PlaylistDetailScreen.js` + `components/ClipMenu.js`: playlist clips and their ⋯ menu
+- **Library tab** (`screens/LibraryScreen.js`, Dec 11; replaced the My Clips + Library tabs): a
+  menu with Playlists (`MyLeaksScreen`), Saved Sets (`DJLibraryScreen`), All Clips
+  (`AllClipsScreen`), Shared Clips (`SharedClipsScreen`), all in a stack inside the tab
+  (`LibraryStackScreen` in App.js), plus Recently Played cards (`services/recentlyPlayed.js`,
+  on the phone only, per user). Shared Clips needs `supabase/sql/shared-clips-mine.sql`.
+  Copy: "Save to Library" (was "Save to My Clips").
 - `services/youtube.js`: the app's own YouTube searches (now only a fallback for New Sets, plus
   past sets on DJ pages); `supabase/functions/_shared/setFilters.js`: shared set filters (used by
   the app and the server)
@@ -112,7 +118,7 @@ Expo from **this** inner folder).
 - `apple-app-site-association` lists `QKDA7787TN.com.justinlesn.wavecue` for `/c/*`; Apple's
   CDN has it. Android `assetlinks.json` isn't done yet (needs the signing key's SHA-256).
 
-## Current state (2026-12-10)
+## Current state (2026-12-11)
 - `main` is up to date with everything above, including the laptop's Dec 7 work:
   - Rename in the clip ⋯ menus (`components/RenameClipModal.js`)
   - drag-to-close on the playlist panel
@@ -133,6 +139,9 @@ Expo from **this** inner folder).
   `support@wavecueapp.com` (exists). Reaches build 5 by `eas update`.
   - Still to do for review: a demo account in the App Review notes, the App Privacy form,
     iPad (supportsTablet is on).
+- **Library tab (Dec 11):** on branch `claude/project-thread-rz4wj4`, not merged yet. Tabs are
+  now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` must be run
+  before Shared Clips shows anything. No native changes: reaches build 5 by `eas update`.
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk

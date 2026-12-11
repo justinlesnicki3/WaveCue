@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAppContext } from '../AppContext';
-import ProfileButton from '../components/ProfileButton';
+import SubPageHeader from '../components/SubPageHeader';
 
 import { Swipeable } from 'react-native-gesture-handler';
 
@@ -68,10 +68,7 @@ function MyLeaksScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <Text style={styles.header}>My Playlists</Text>
-        <ProfileButton />
-      </View>
+      <SubPageHeader title="Playlists" />
 
       {playlists.length === 0 ? (
         <Text style={styles.empty}>
@@ -91,7 +88,7 @@ function MyLeaksScreen() {
 }
 
 const makeStyles = (c) => ({
-  container: { flex: 1, padding: 20, backgroundColor: c.bg },
+  container: { flex: 1, padding: 20, paddingBottom: 0, backgroundColor: c.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

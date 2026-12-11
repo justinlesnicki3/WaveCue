@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { Swipeable } from 'react-native-gesture-handler';
 import { useAppContext } from '../AppContext';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,6 +23,7 @@ import { shareClip } from '../services/shareService';
 import PlaylistPickerSheet from '../components/PlaylistPickerSheet';
 import RenameClipModal from '../components/RenameClipModal';
 import { Toast, useToast } from '../components/Toast';
+import QueueSwipeRow, { useQueueClip } from '../components/QueueSwipeRow';
 import { isSameMoment } from '../services/clipQueue';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
 
@@ -44,7 +44,7 @@ export default function PlaylistDetailScreen() {
   const styles = useThemedStyles(makeStyles);
   const { playlistName } = route.params;
 
-  // Swipe-to-delete: keep only one row swiped open at a time
+  // Swipe a clip: left for Delete, right for Play Next / Add to Queue. One row open at a time.
   const openRowRef = useRef(null);
   const onRowWillOpen = (row) => {
     if (openRowRef.current && openRowRef.current !== row) openRowRef.current.close();
@@ -161,12 +161,7 @@ export default function PlaylistDetailScreen() {
   };
 
   // Queued clips need something to play after. If nothing has been started, they wait.
-  const addToQueue = (clip, next) => {
-    if (next) playback.queueNext(clip);
-    else playback.queueLast(clip);
-    if (!playback.open) showToast('Added to queue. Play any clip to start.');
-    else showToast(next ? 'Playing next' : 'Added to queue');
-  };
+  const addToQueue = useQueueClip(showToast);
 
   const addToPlaylist = async (name) => {
     const clip = addingClip;
@@ -321,8 +316,6 @@ function formatTime(value) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-    let rowRef = null;
-
     // Revealed by swiping the clip to the left (like Apple Music); tapping it deletes
     const renderDeleteAction = () => (
       <TouchableOpacity
@@ -336,14 +329,13 @@ function formatTime(value) {
     );
 
     return (
-      <Swipeable
-        ref={(r) => {
-          rowRef = r;
-        }}
+      <QueueSwipeRow
+        clip={item}
+        onQueue={addToQueue}
+        onRowWillOpen={onRowWillOpen}
         renderRightActions={renderDeleteAction}
-        overshootRight={false}
-        rightThreshold={40}
-        onSwipeableWillOpen={() => onRowWillOpen(rowRef)}
+        gap={15}
+        radius={12}
       >
         <TouchableOpacity
           style={styles.clipTouchable}
@@ -399,7 +391,7 @@ function formatTime(value) {
             </View>
           </LinearGradient>
         </TouchableOpacity>
-      </Swipeable>
+      </QueueSwipeRow>
     );
   };
 

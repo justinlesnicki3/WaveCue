@@ -95,10 +95,10 @@ async function getUserId() {
 async function loadUserData() {
   const userId = await getUserId();
   if (!userId) {
-    return { trackedDJs: [], savedSets: [], playlists: [], clips: [] };
+    return { trackedDJs: [], savedSets: [], playlists: [], clips: [], dismissedSetIds: [] };
   }
 
-  const [subsRes, savedRes, playlistsRes, clipsRes] = await Promise.all([
+  const [subsRes, savedRes, playlistsRes, clipsRes, dismissedRes] = await Promise.all([
     supabase
       .from('subscriptions')
       .select('created_at, dj_id, djs:dj_id ( id, name, image_url )')
@@ -121,6 +121,9 @@ async function loadUserData() {
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: true }),
+
+    // sets this person dismissed from New Sets (if the table isn't there yet, nothing is hidden)
+    supabase.from('dismissed_sets').select('video_id').eq('user_id', userId),
   ]);
 
   if (subsRes.error) throw subsRes.error;
@@ -172,12 +175,16 @@ async function loadUserData() {
     clips: clipsByPlaylistId[p.id] || [],
   }));
 
-  return { trackedDJs, savedSets, playlists, clips: clipRows };
+  if (dismissedRes.error) console.log('dismissed_sets load failed:', dismissedRes.error.message);
+  const dismissedSetIds = (dismissedRes.data || []).map((r) => r.video_id).filter(Boolean);
+
+  return { trackedDJs, savedSets, playlists, clips: clipRows, dismissedSetIds };
 }
 
 export const AppProvider = ({ children }) => {
   const [trackedDJs, setTrackedDJs] = useState([]);
   const [savedSets, setSavedSets] = useState([]);
+  const [dismissedSetIds, setDismissedSetIds] = useState([]); // video ids hidden from New Sets
   const [playlists, setPlaylists] = useState([]);
 
   const [djLibrary, setDjLibrary] = useState([]);
@@ -207,6 +214,7 @@ export const AppProvider = ({ children }) => {
         if (!userId) {
           setTrackedDJs([]);
           setSavedSets([]);
+          setDismissedSetIds([]);
           setPlaylists([]);
           setDjLibrary([]);
           setNewSets([]);
@@ -238,6 +246,7 @@ export const AppProvider = ({ children }) => {
 
         setTrackedDJs(data.trackedDJs);
         setSavedSets(data.savedSets);
+        setDismissedSetIds(data.dismissedSetIds);
         setPlaylists(data.playlists);
       } catch (e) {
         console.log('❌ Supabase init error:', e?.message ?? e);
@@ -324,6 +333,27 @@ export const AppProvider = ({ children }) => {
     if (error) throw error;
 
     setSavedSets((prev) => prev.filter((s) => (s.videoId ?? s.id) !== videoId));
+  };
+
+  // ---------- Dismissed sets (hidden from New Sets) ----------
+  const dismissSet = async (setItem) => {
+    const userId = await getUserId();
+    if (!userId) throw new Error('Not logged in');
+
+    const videoId = setItem?.videoId ?? setItem?.id;
+    if (!videoId) return;
+
+    // hide it straight away; put it back if the save fails
+    setDismissedSetIds((prev) => (prev.includes(videoId) ? prev : [...prev, videoId]));
+
+    const { error } = await supabase
+      .from('dismissed_sets')
+      .upsert({ user_id: userId, video_id: videoId }, { onConflict: 'user_id,video_id', ignoreDuplicates: true });
+
+    if (error) {
+      setDismissedSetIds((prev) => prev.filter((id) => id !== videoId));
+      throw error;
+    }
   };
 
   // ---------- Playlists ----------
@@ -861,10 +891,12 @@ export const AppProvider = ({ children }) => {
     await supabase.from('clips').delete().eq('user_id', userId);
     await supabase.from('playlists').delete().eq('user_id', userId);
     await supabase.from('saved_sets').delete().eq('user_id', userId);
+    await supabase.from('dismissed_sets').delete().eq('user_id', userId);
     await supabase.from('subscriptions').delete().eq('user_id', userId);
 
     setTrackedDJs([]);
     setSavedSets([]);
+    setDismissedSetIds([]);
     setPlaylists([]);
     setDjLibrary([]);
     setNewSets([]);
@@ -895,6 +927,9 @@ export const AppProvider = ({ children }) => {
         savedSets,
         addSavedSet,
         removeSavedSet,
+
+        dismissedSetIds,
+        dismissSet,
 
         playlists,
         addPlaylist,

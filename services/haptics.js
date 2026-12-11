@@ -25,3 +25,13 @@ export function wheelTick() {
     // the native part isn't in this build
   }
 }
+
+// A soft "thump" for saving something (the New Sets plus button)
+export function savedTap() {
+  if (!Haptics?.impactAsync) return;
+  try {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle?.Medium ?? 'medium').catch(() => {});
+  } catch {
+    // the native part isn't in this build
+  }
+}

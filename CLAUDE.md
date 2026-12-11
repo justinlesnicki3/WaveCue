@@ -72,6 +72,9 @@ Expo from **this** inner folder).
 - `screens/AdjustTimeScreen.js`: Adjust Time from a playlist's ⋯ menu (wheels only, nothing
   plays)
 - `screens/PlaylistDetailScreen.js` + `components/ClipMenu.js`: playlist clips and their ⋯ menu
+- `components/QueueSwipeRow.js` (Dec 11): swipe a clip row right for Play Next / Add to Queue
+  (playlists, All Clips, Shared Clips); in playlists, swipe left is still Delete. Whole sets
+  can't be queued yet (the queue only plays clips).
 - **Library tab** (`screens/LibraryScreen.js`, Dec 11; replaced the My Clips + Library tabs): a
   menu with Playlists (`MyLeaksScreen`), Saved Sets (`DJLibraryScreen`), All Clips
   (`AllClipsScreen`), Shared Clips (`SharedClipsScreen`), all in a stack inside the tab

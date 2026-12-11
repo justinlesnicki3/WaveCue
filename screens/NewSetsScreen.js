@@ -50,7 +50,7 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
   const plusOpacity = useRef(new Animated.Value(1)).current;
   const ring = useRef(new Animated.Value(0)).current;
 
-  // "Tap for options" fading in once the plus is gone
+  // the options arrow fading in once the plus is gone
   const hint = useRef(new Animated.Value(saved ? 1 : 0)).current;
   const justSaved = useRef(false);
 
@@ -145,7 +145,7 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
 
     const ok = await savePromise;
     if (ok) {
-      // 4) "Tap for options" slides in under the title
+      // 4) the options arrow pops in where the plus was
       Animated.timing(hint, {
         toValue: 1,
         duration: 240,
@@ -186,7 +186,9 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
   const turn = plusTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] });
   const ringScale = ring.interpolate({ inputRange: [0, 1], outputRange: [1, 2.3] });
   const ringOpacity = ring.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.45, 0] });
-  const hintShift = hint.interpolate({ inputRange: [0, 1], outputRange: [6, 0] });
+  const hintPop = hint.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
+  // points down when the options are closed, flips up when they're open
+  const chevronTurn = open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
 
   const height = open.interpolate({ inputRange: [0, 1], outputRange: [0, contentHeight] });
   const panelOpacity = open;
@@ -234,16 +236,20 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
           <Text style={styles.title} numberOfLines={2}>
             {item.title}
           </Text>
-          {showHint ? (
-            <Animated.Text
-              style={[styles.hint, { opacity: hint, transform: [{ translateY: hintShift }] }]}
-            >
-              {expanded ? 'Tap to hide options' : 'Tap for options'}
-            </Animated.Text>
-          ) : null}
           <Text style={styles.meta}>{item.djName}</Text>
           <Text style={styles.meta}>Posted: {formatPostedDate(item.publishDate)}</Text>
         </View>
+
+        {showHint ? (
+          <Animated.View
+            style={[styles.plusWrap, { opacity: hint, transform: [{ scale: hintPop }] }]}
+            accessibilityLabel={expanded ? 'Hide options' : 'Show options'}
+          >
+            <Animated.View style={{ transform: [{ rotate: chevronTurn }] }}>
+              <Ionicons name="chevron-down" size={24} style={styles.chevron} />
+            </Animated.View>
+          </Animated.View>
+        ) : null}
 
         {showPlus ? (
           <View style={styles.plusWrap}>
@@ -462,7 +468,7 @@ const makeStyles = (c) => ({
   thumbnail: { width: 120, height: 67, borderRadius: 8, marginRight: 10 },
   info: { flex: 1 },
   title: { fontSize: 16, fontWeight: '600', color: c.text },
-  hint: { color: c.textMuted, fontSize: 12, marginTop: 4 },
+  chevron: { color: c.textSecondary },
   meta: { color: c.textSecondary, fontSize: 14, marginTop: 4 },
 
   plusWrap: {

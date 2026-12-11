@@ -146,7 +146,7 @@ Expo from **this** inner folder).
   now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` was run (Dec 11).
   Justin saw it on WaveCue Dev with the original DJ photos. No native changes: reaches build 5 by `eas update`.
 - **New Sets plus / Dismiss (Dec 11):** merged into main (Justin approved).
-  Cards have a plus to save (animation, then "Tap for options"); tapping a card opens View in
+  Cards have a plus to save (animation, then a down arrow that flips up when open); tapping a card opens View in
   YouTube / Create a clip / Dismiss. Dismiss hides the set for that user (`dismissed_sets`,
   `supabase/sql/dismissed-sets.sql`, run Dec 11) and doesn't unsave it. No native changes.
 - **Swipe to queue (Dec 11):** swipe a clip right for Play Next / Add to Queue (playlists,

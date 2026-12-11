@@ -18,9 +18,10 @@ export function useToast() {
   const timer = useRef(null);
   const nextId = useRef(1);
 
-  const showToast = useCallback((text) => {
+  // kind: 'error' shows a warning icon instead of the tick
+  const showToast = useCallback((text, kind) => {
     clearTimeout(timer.current);
-    setToast({ id: nextId.current++, text });
+    setToast({ id: nextId.current++, text, kind });
     timer.current = setTimeout(() => setToast(null), SHOW_MS);
   }, []);
 
@@ -51,7 +52,9 @@ export function Toast({ toast, atBottom = false }) {
         { opacity: fade },
       ]}
     >
-      <Ionicons name="checkmark-circle" size={18} color="#fff" />
+      <Ionicons
+        name={toast.kind === 'error' ? 'alert-circle' : 'checkmark-circle'}
+        size={18} color="#fff" />
       <Text style={styles.text} numberOfLines={2}>
         {toast.text}
       </Text>

@@ -14,7 +14,7 @@ import {
   LayoutAnimation,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Swipeable } from 'react-native-gesture-handler';
+import SwipeToDismiss from '../components/SwipeToDismiss';
 import { useAppContext } from '../AppContext';
 import { useClipPlayback } from '../context/ClipPlaybackContext';
 import { openYouTubeAt } from '../utils/openYouTubeAt';
@@ -40,7 +40,19 @@ function runAnim(anim) {
 
 // One New Sets card: a plus on the right saves it (with a little pop), and tapping the card
 // opens View in YouTube / Create a clip / Dismiss.
-function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, onCreateClip, onDismiss }) {
+function NewSetCard({
+  item,
+  saved,
+  expanded,
+  onToggle,
+  onSave,
+  onViewYouTube,
+  onCreateClip,
+  onDismiss,
+  swipeOpen,
+  onSwipeOpen,
+  onSwipeClose,
+}) {
   const styles = useThemedStyles(makeStyles);
 
   // plus button animation
@@ -163,10 +175,8 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
     setSaving(false);
   };
 
-  const swipeRef = useRef(null);
-
   const onDismissPress = async () => {
-    if (leaving) return;
+    if (leaving) return false;
     setLeaving(true);
     await runAnim(
       Animated.timing(leave, {
@@ -178,19 +188,11 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
     );
     const ok = await onDismiss();
     if (!ok) {
-      swipeRef.current?.close();
       leave.setValue(1);
       setLeaving(false);
     }
+    return ok;
   };
-
-  // swiping the card left shows a red Dismiss; letting go past it dismisses the set
-  const renderDismissAction = () => (
-    <View style={styles.swipeDismiss}>
-      <Ionicons name="eye-off-outline" size={22} color="#fff" />
-      <Text style={styles.swipeDismissText}>Dismiss</Text>
-    </View>
-  );
 
   const showPlus = !saved || saving;
   const showHint = saved && !saving;
@@ -241,19 +243,19 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
       style={[styles.cardWrap, { opacity: leave, transform: [{ scale: leaveScale }] }]}
       pointerEvents={leaving ? 'none' : 'auto'}
     >
-    <Swipeable
-      ref={swipeRef}
-      renderRightActions={renderDismissAction}
-      overshootRight={false}
-      rightThreshold={90}
-      friction={1.5}
-      onSwipeableOpen={() => {
-        savedTap();
-        onDismissPress();
-      }}
+    <SwipeToDismiss
+      open={swipeOpen}
+      onOpen={onSwipeOpen}
+      onClose={onSwipeClose}
+      onDismiss={onDismissPress}
     >
     <View style={styles.card}>
-      <TouchableOpacity style={styles.row} activeOpacity={0.85} onPress={onToggle}>
+      <TouchableOpacity
+        style={styles.row}
+        activeOpacity={0.85}
+        // a card swiped open closes on a tap, like in Apple Music
+        onPress={swipeOpen ? onSwipeClose : onToggle}
+      >
         <Image source={{ uri: item.thumbnail }} style={styles.thumbnail} />
 
         <View style={styles.info}>
@@ -325,7 +327,7 @@ function NewSetCard({ item, saved, expanded, onToggle, onSave, onViewYouTube, on
         </Animated.View>
       </Animated.View>
     </View>
-    </Swipeable>
+    </SwipeToDismiss>
     </Animated.View>
   );
 }
@@ -349,6 +351,7 @@ function NewSetsScreen({ navigation }) {
 
   const [refreshing, setRefreshing] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
+  const [swipeOpenId, setSwipeOpenId] = useState(null); // the card swiped open, if any
   const bottomSpace = useTabBarSpace();
 
   const sortedSets = useMemo(() => {
@@ -416,6 +419,9 @@ function NewSetsScreen({ navigation }) {
         onViewYouTube={onViewYouTube}
         onCreateClip={onCreateClip}
         onDismiss={onDismiss}
+        swipeOpen={!!id && swipeOpenId === id}
+        onSwipeOpen={() => setSwipeOpenId(id)}
+        onSwipeClose={() => setSwipeOpenId((prev) => (prev === id ? null : prev))}
       />
     );
   };
@@ -431,7 +437,8 @@ function NewSetsScreen({ navigation }) {
         data={sortedSets}
         keyExtractor={keyForSet}
         renderItem={renderSet}
-        extraData={expandedId}
+        extraData={[expandedId, swipeOpenId]}
+        onScrollBeginDrag={() => setSwipeOpenId(null)}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             {loading || newSetsLoading ? (
@@ -522,16 +529,6 @@ const makeStyles = (c) => ({
   plusBtnDone: { backgroundColor: '#34C759' },
   // the tick is drawn upright even though the button turned a quarter
   checkIcon: { transform: [{ rotate: '-90deg' }] },
-
-  swipeDismiss: {
-    width: 110,
-    marginLeft: 10,
-    borderRadius: 12,
-    backgroundColor: c.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swipeDismissText: { color: '#fff', fontWeight: '700', fontSize: 13, marginTop: 3 },
 
   dropdown: {
     borderTopWidth: 1,

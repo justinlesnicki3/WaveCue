@@ -147,7 +147,7 @@ Expo from **this** inner folder).
   Justin saw it on WaveCue Dev with the original DJ photos. No native changes: reaches build 5 by `eas update`.
 - **New Sets plus / Dismiss (Dec 11):** merged into main (Justin approved).
   Cards have a plus to save (animation, then a down arrow that flips up when open); tapping a card opens View in
-  YouTube / Create a clip / Dismiss; swiping a card left also dismisses it. Dismiss hides the set for that user (`dismissed_sets`,
+  YouTube / Create a clip / Dismiss; swiping a card left works like Apple Music (`components/SwipeToDismiss.js`: a gentle swipe shows a purple-blue Dismiss button, a long or fast swipe dismisses). Dismiss hides the set for that user (`dismissed_sets`,
   `supabase/sql/dismissed-sets.sql`, run Dec 11) and doesn't unsave it. No native changes.
 - **Swipe to queue (Dec 11):** swipe a clip right for Play Next / Add to Queue (playlists,
   All Clips, Shared Clips). Merged into main together with New Sets (Justin approved).

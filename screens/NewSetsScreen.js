@@ -356,20 +356,20 @@ function NewSetsScreen({ navigation }) {
         await addSavedSet(item);
       } catch (e) {
         console.log('save set failed:', e?.message ?? e);
-        showToast("Couldn't save that set. Try again.");
+        showToast("Couldn't save that set. Try again.", 'error');
         throw e;
       }
     };
 
     const onDismiss = async () => {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setExpandedId((prev) => (prev === id ? null : prev));
       try {
         await dismissSet(item);
-        if (expandedId === id) setExpandedId(null);
         return true;
       } catch (e) {
         console.log('dismiss set failed:', e?.message ?? e);
-        showToast("Couldn't dismiss that set. Try again.");
+        showToast("Couldn't dismiss that set. Try again.", 'error');
         return false;
       }
     };

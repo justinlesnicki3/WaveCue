@@ -142,6 +142,10 @@ Expo from **this** inner folder).
 - **Library tab (Dec 11):** merged into main (Justin approved). Tabs are
   now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` was run (Dec 11).
   Justin saw it on WaveCue Dev with the original DJ photos. No native changes: reaches build 5 by `eas update`.
+- **New Sets plus / Dismiss (Dec 11):** branch `claude/project-thread-uw3qt6`, not merged.
+  Cards have a plus to save (animation, then "Tap for options"); tapping a card opens View in
+  YouTube / Create a clip / Dismiss. Dismiss hides the set for that user (`dismissed_sets`,
+  `supabase/sql/dismissed-sets.sql`, not run yet) and doesn't unsave it.
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk

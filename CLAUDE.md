@@ -139,7 +139,7 @@ Expo from **this** inner folder).
   `support@wavecueapp.com` (exists). Reaches build 5 by `eas update`.
   - Still to do for review: a demo account in the App Review notes, the App Privacy form,
     iPad (supportsTablet is on).
-- **Library tab (Dec 11):** on branch `claude/project-thread-rz4wj4`, not merged yet. Tabs are
+- **Library tab (Dec 11):** merged into main (Justin approved). Tabs are
   now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` was run (Dec 11).
   Justin saw it on WaveCue Dev with the original DJ photos. No native changes: reaches build 5 by `eas update`.
 - **Backlog:**

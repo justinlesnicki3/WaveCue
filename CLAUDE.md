@@ -76,7 +76,7 @@ Expo from **this** inner folder).
   menu with Playlists (`MyLeaksScreen`), Saved Sets (`DJLibraryScreen`), All Clips
   (`AllClipsScreen`), Shared Clips (`SharedClipsScreen`), all in a stack inside the tab
   (`LibraryStackScreen` in App.js), plus Recently Played cards (`services/recentlyPlayed.js`,
-  on the phone only, per user). Shared Clips needs `supabase/sql/shared-clips-mine.sql`.
+  on the phone only, per user). Shared Clips reads your own `shared_clips` rows (`supabase/sql/shared-clips-mine.sql`, run).
   Copy: "Save to Library" (was "Save to My Clips").
 - `services/youtube.js`: the app's own YouTube searches (now only a fallback for New Sets, plus
   past sets on DJ pages); `supabase/functions/_shared/setFilters.js`: shared set filters (used by
@@ -140,8 +140,8 @@ Expo from **this** inner folder).
   - Still to do for review: a demo account in the App Review notes, the App Privacy form,
     iPad (supportsTablet is on).
 - **Library tab (Dec 11):** on branch `claude/project-thread-rz4wj4`, not merged yet. Tabs are
-  now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` must be run
-  before Shared Clips shows anything. No native changes: reaches build 5 by `eas update`.
+  now Search, My DJs, New Sets, Library. `supabase/sql/shared-clips-mine.sql` was run (Dec 11).
+  Justin saw it on WaveCue Dev with the original DJ photos. No native changes: reaches build 5 by `eas update`.
 - **Backlog:**
   - "X at <venue> <DJ>" title false matches
   - SIDEPIECE junk

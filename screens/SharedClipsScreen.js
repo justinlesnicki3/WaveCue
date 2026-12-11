@@ -11,6 +11,9 @@ import { formatClipTime } from '../services/clipService';
 import { toSecondsMaybe } from '../services/clipPlayerService';
 import { youTubeThumb } from '../services/recentlyPlayed';
 import { makeClipRowStyles } from './AllClipsScreen';
+import { Toast, useToast } from '../components/Toast';
+import QueueSwipeRow, { useOneOpenRow, useQueueClip } from '../components/QueueSwipeRow';
+import { useClipPlayback } from '../context/ClipPlaybackContext';
 
 function sharedOn(iso) {
   const d = new Date(iso);
@@ -20,11 +23,16 @@ function sharedOn(iso) {
 
 // Library → Shared Clips: the clips you've sent to people, newest first. Tap one to play
 // it (with "Save to Library", the same as opening its link); the arrow shares it again.
+// Swipe one to the right for Play Next / Add to Queue.
 export default function SharedClipsScreen() {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeClipRowStyles);
   const bottomSpace = useTabBarSpace();
+  const playback = useClipPlayback();
+  const { toast, showToast } = useToast();
+  const queueClip = useQueueClip(showToast);
+  const { onRowWillOpen } = useOneOpenRow();
   const [clips, setClips] = useState(null); // null while loading
   const [failed, setFailed] = useState(false);
 
@@ -60,35 +68,37 @@ export default function SharedClipsScreen() {
   };
 
   const renderItem = ({ item }) => (
-    <TouchableOpacity
-      style={styles.row}
-      activeOpacity={0.8}
-      onPress={() => play(item)}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-    >
-      <Image source={{ uri: youTubeThumb(item.videoId) }} style={styles.thumb} />
-      <View style={styles.text}>
-        <Text style={styles.title} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {formatClipTime(toSecondsMaybe(item.start))} – {formatClipTime(toSecondsMaybe(item.end))}
-        </Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {sharedOn(item.sharedAt)}
-        </Text>
-      </View>
+    <QueueSwipeRow clip={item} onQueue={queueClip} onRowWillOpen={onRowWillOpen} gap={10}>
       <TouchableOpacity
-        onPress={() => shareAgain(item)}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        style={styles.row}
+        activeOpacity={0.8}
+        onPress={() => play(item)}
         accessibilityRole="button"
-        accessibilityLabel={`Share ${item.title} again`}
-        style={{ padding: 6 }}
+        accessibilityLabel={item.title}
       >
-        <Ionicons name="share-outline" size={22} color={colors.primary} />
+        <Image source={{ uri: youTubeThumb(item.videoId) }} style={styles.thumb} />
+        <View style={styles.text}>
+          <Text style={styles.title} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {formatClipTime(toSecondsMaybe(item.start))} – {formatClipTime(toSecondsMaybe(item.end))}
+          </Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {sharedOn(item.sharedAt)}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => shareAgain(item)}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Share ${item.title} again`}
+          style={{ padding: 6 }}
+        >
+          <Ionicons name="share-outline" size={22} color={colors.primary} />
+        </TouchableOpacity>
       </TouchableOpacity>
-    </TouchableOpacity>
+    </QueueSwipeRow>
   );
 
   return (
@@ -112,6 +122,7 @@ export default function SharedClipsScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+      <Toast toast={toast} atBottom={(playback.miniRectRef.current?.y ?? Infinity) < 200} />
     </SafeAreaView>
   );
 }

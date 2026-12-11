@@ -10,16 +10,24 @@ import useTabBarSpace from '../utils/useTabBarSpace';
 import { formatClipTime } from '../services/clipService';
 import { toSecondsMaybe } from '../services/clipPlayerService';
 import { youTubeThumb } from '../services/recentlyPlayed';
+import { Toast, useToast } from '../components/Toast';
+import QueueSwipeRow, { useOneOpenRow, useQueueClip } from '../components/QueueSwipeRow';
+import { useClipPlayback } from '../context/ClipPlaybackContext';
 
 export const ALL_CLIPS_NAME = 'All Clips';
 
 // Library → All Clips: every clip from every playlist in one list, newest first.
-// Tapping one plays it, and the player carries on through this list.
+// Tapping one plays it, and the player carries on through this list. Swipe one to the
+// right for Play Next / Add to Queue.
 export default function AllClipsScreen() {
   const navigation = useNavigation();
   const styles = useThemedStyles(makeStyles);
   const bottomSpace = useTabBarSpace();
   const { playlists } = useAppContext();
+  const playback = useClipPlayback();
+  const { toast, showToast } = useToast();
+  const queueClip = useQueueClip(showToast);
+  const { onRowWillOpen } = useOneOpenRow();
 
   const clips = useMemo(() => {
     const list = [];
@@ -33,31 +41,33 @@ export default function AllClipsScreen() {
     navigation.navigate('ClipPlayer', { clips, startIndex: index, playlistName: ALL_CLIPS_NAME });
 
   const renderItem = ({ item, index }) => (
-    <TouchableOpacity
-      style={styles.row}
-      activeOpacity={0.8}
-      onPress={() => play(index)}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.title}, in ${item.playlistName}`}
-    >
-      <Image source={{ uri: youTubeThumb(item.videoId) }} style={styles.thumb} />
-      <View style={styles.text}>
-        <View style={styles.titleRow}>
-          {item.isFavorite && (
-            <Ionicons name="star" size={13} color="#f5c518" accessibilityLabel="Favorite" />
-          )}
-          <Text style={styles.title} numberOfLines={1}>
-            {item.title}
+    <QueueSwipeRow clip={item} onQueue={queueClip} onRowWillOpen={onRowWillOpen} gap={10}>
+      <TouchableOpacity
+        style={styles.row}
+        activeOpacity={0.8}
+        onPress={() => play(index)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title}, in ${item.playlistName}`}
+      >
+        <Image source={{ uri: youTubeThumb(item.videoId) }} style={styles.thumb} />
+        <View style={styles.text}>
+          <View style={styles.titleRow}>
+            {item.isFavorite && (
+              <Ionicons name="star" size={13} color="#f5c518" accessibilityLabel="Favorite" />
+            )}
+            <Text style={styles.title} numberOfLines={1}>
+              {item.title}
+            </Text>
+          </View>
+          <Text style={styles.sub} numberOfLines={1}>
+            {formatClipTime(toSecondsMaybe(item.start))} – {formatClipTime(toSecondsMaybe(item.end))}
+          </Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {item.playlistName}
           </Text>
         </View>
-        <Text style={styles.sub} numberOfLines={1}>
-          {formatClipTime(toSecondsMaybe(item.start))} – {formatClipTime(toSecondsMaybe(item.end))}
-        </Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {item.playlistName}
-        </Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </QueueSwipeRow>
   );
 
   return (
@@ -71,6 +81,7 @@ export default function AllClipsScreen() {
         contentContainerStyle={{ paddingBottom: bottomSpace }}
         showsVerticalScrollIndicator={false}
       />
+      <Toast toast={toast} atBottom={(playback.miniRectRef.current?.y ?? Infinity) < 200} />
     </SafeAreaView>
   );
 }

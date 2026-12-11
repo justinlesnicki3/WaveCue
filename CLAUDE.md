@@ -29,14 +29,14 @@ Project folder: `dj-set-tracker/dj-set-tracker` (the parent folder also has a pa
 Expo from **this** inner folder).
 
 ## Running and testing
-- `npx expo start -c` (Metro on :8081; the desktop's address is 192.168.1.129).
-- **Android emulator:** AVD `Medium_Phone_API_36.0`, in Expo Go at `exp://192.168.1.129:8081`.
+- `npx expo start -c` (Metro on :8081; the desktop's address is 192.168.3.67).
+- **Android emulator:** AVD `Medium_Phone_API_36.0`, in Expo Go at `exp://192.168.3.67:8081`.
   Test by tapping on text from `adb exec-out uiautomator dump`, not by fixed coordinates.
   Restart Expo Go before checks.
 - **iPhone: "WaveCue Dev"** (development build, `eas build --profile development --platform ios`).
   - It's a separate app next to the real WaveCue: `app.config.js` gives it bundle id
     `com.justinlesn.wavecue.dev` when `APP_VARIANT=development`.
-  - Connect with *Enter URL manually* → `http://192.168.1.129:8081`; the QR code doesn't work.
+  - Connect with *Enter URL manually* → `http://192.168.3.67:8081`; the QR code doesn't work.
   - Only adding a native package needs a new WaveCue Dev build.
 - Expo Go on iOS only runs the newest SDK, so iPhone testing needs WaveCue Dev.
 
